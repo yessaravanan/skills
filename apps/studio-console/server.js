@@ -15,7 +15,7 @@ import {
   readCsrfCookie,
   viewerIsLoopback,
 } from "./lib/security.js";
-import { collectHistory, collectStats, startSampler } from "./lib/metrics.js";
+import { collectHistory, collectStats, noteViewer, startSampler } from "./lib/metrics.js";
 import { listModels, probeServices } from "./lib/inventory.js";
 import { listActions, readAudit, runAction } from "./lib/actions.js";
 import { chatProviders, streamChat } from "./lib/chat.js";
@@ -110,14 +110,15 @@ export function createServer(config) {
         return;
       }
       if (req.method === "GET" && url.pathname === "/api/stats") {
-        send(res, 200, await collectStats(config));
+        send(res, 200, await collectStats(config, { viewer: true }));
         return;
       }
       if (req.method === "GET" && url.pathname === "/api/history") {
-        send(res, 200, await collectHistory(config));
+        send(res, 200, await collectHistory(config, { viewer: true }));
         return;
       }
       if (req.method === "GET" && url.pathname === "/api/models") {
+        noteViewer();
         send(res, 200, { models: await listModels(config) });
         return;
       }
@@ -136,6 +137,7 @@ export function createServer(config) {
         return;
       }
       if (req.method === "GET" && url.pathname === "/api/services") {
+        noteViewer();
         send(res, 200, { services: await probeServices(config, { viewerLoopback: viewerIsLoopback(req) }) });
         return;
       }

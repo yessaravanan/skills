@@ -83,8 +83,8 @@ export async function probeServices(config, { viewerLoopback = true } = {}) {
       let status = "down";
       try {
         if (service.probeUrl) {
-          const result = await fetchJson(service.probeUrl, { timeoutMs: 1800 });
-          status = result.ok || result.status < 500 ? "up" : "down";
+          const result = await fetchJson(service.probeUrl, { timeoutMs: 1800, allowRedirect: true });
+          status = result.status >= 200 && result.status < 400 ? "up" : "down";
         }
       } catch {
         status = "down";

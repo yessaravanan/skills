@@ -5,6 +5,7 @@ export function normalizeTs(ts) {
 }
 
 export function roundNumber(value, digits = 1) {
+  if (value == null || value === "") return null;
   const number = Number(value);
   if (!Number.isFinite(number)) return null;
   const factor = 10 ** digits;

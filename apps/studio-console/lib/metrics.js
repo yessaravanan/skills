@@ -249,8 +249,12 @@ export function cachedStats() {
   return cache;
 }
 
-export async function collectStats(config) {
-  noteViewer();
+export function viewerIdleMs() {
+  return lastViewer ? Date.now() - lastViewer : Number.POSITIVE_INFINITY;
+}
+
+export async function collectStats(config, { viewer = false } = {}) {
+  if (viewer) noteViewer();
   if (cache && Date.now() - cache.ts < 1500) return cache;
   if (inflight) return inflight;
   inflight = collectFresh(config)
@@ -266,8 +270,8 @@ export async function collectStats(config) {
   return inflight;
 }
 
-export async function collectHistory(config) {
-  noteViewer();
+export async function collectHistory(config, { viewer = false } = {}) {
+  if (viewer) noteViewer();
   if (config.demo) return demoHistory().map(normalizeHistoryRow);
   if (config.studioMonitor?.enabled) {
     try {

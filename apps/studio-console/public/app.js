@@ -15,7 +15,9 @@ const state = {
   chatProvider: "",
   chatModel: "",
   chartIndex: { compute: 0, memory: 0 },
-  sourceCard: null,
+  sourceKey: null,
+  signatures: {},
+  poll: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -29,6 +31,49 @@ function themePref() {
 function applyTheme(theme) {
   if (theme) document.documentElement.dataset.theme = theme;
   else delete document.documentElement.dataset.theme;
+}
+
+function resolvedTheme() {
+  if (document.documentElement.dataset.theme === "light" || document.documentElement.dataset.theme === "dark") {
+    return document.documentElement.dataset.theme;
+  }
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function providerLabel(source) {
+  return state.session?.providers?.find((item) => item.id === source)?.name || source;
+}
+
+function changed(key, value) {
+  const next = JSON.stringify(value);
+  if (state.signatures[key] === next) return false;
+  state.signatures[key] = next;
+  return true;
+}
+
+function focusSnapshot() {
+  const el = document.activeElement;
+  if (!el || el === document.body) return null;
+  return {
+    id: el.id || "",
+    model: el.dataset?.model || "",
+    service: el.dataset?.service || "",
+    metric: el.dataset?.metric || "",
+    disk: el.dataset?.disk || "",
+    action: el.dataset?.action || "",
+  };
+}
+
+function restoreFocus(snap) {
+  if (!snap) return;
+  let el = null;
+  if (snap.id) el = document.getElementById(snap.id);
+  else if (snap.model) el = document.querySelector(`[data-model="${CSS.escape(snap.model)}"]`);
+  else if (snap.service) el = document.querySelector(`[data-service="${CSS.escape(snap.service)}"]`);
+  else if (snap.metric) el = document.querySelector(`[data-metric="${CSS.escape(snap.metric)}"]`);
+  else if (snap.disk) el = document.querySelector(`[data-disk="${CSS.escape(snap.disk)}"]`);
+  else if (snap.action) el = document.querySelector(`[data-action="${CSS.escape(snap.action)}"]`);
+  el?.focus?.();
 }
 
 function round(value, digits = 1) {
@@ -210,7 +255,7 @@ function renderModels() {
     <button type="button" class="card" data-model="${escapeHtml(model.id)}">
       ${glyph(model.id, model.architectureLabel)}
       <h3>${escapeHtml(model.name)}</h3>
-      <small>${escapeHtml(model.source)} · ${escapeHtml(model.state)}</small>
+      <small>${escapeHtml(providerLabel(model.source))} · ${escapeHtml(model.state)}</small>
       <div><span class="badge ${escapeHtml(model.architecture)}">${escapeHtml(model.architectureLabel)}</span></div>
     </button>
   `).join("") || `<p class="muted">No models reachable.</p>`;
@@ -248,14 +293,20 @@ function fillChatSelectors() {
   const modelSelect = $("chat-model");
   const keepProvider = state.chatProvider || providerSelect.value;
   const keepModel = state.chatModel || modelSelect.value;
-  providerSelect.innerHTML = providers.map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}</option>`).join("");
+  const providerHtml = providers.map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}</option>`).join("");
+  if (providerSelect.innerHTML !== providerHtml) providerSelect.innerHTML = providerHtml;
   if ([...providerSelect.options].some((option) => option.value === keepProvider)) providerSelect.value = keepProvider;
   state.chatProvider = providerSelect.value;
   const models = currentModels();
-  modelSelect.innerHTML = models.map((model) => (
+  const modelHtml = models.map((model) => (
     `<option value="${escapeHtml(model.id)}">${escapeHtml(model.name)} · ${escapeHtml(model.architectureLabel)}</option>`
   )).join("") || `<option value="">No models for this provider</option>`;
+  if (modelSelect.innerHTML !== modelHtml) modelSelect.innerHTML = modelHtml;
   if ([...modelSelect.options].some((option) => option.value === keepModel)) modelSelect.value = keepModel;
+  else {
+    const loaded = models.find((model) => model.state === "loaded");
+    if (loaded) modelSelect.value = loaded.id;
+  }
   state.chatModel = modelSelect.value;
   const current = providers.find((item) => item.id === providerSelect.value);
   $("omni-key-wrap").hidden = !current?.needsBrowserKey;
@@ -271,7 +322,14 @@ function renderTranscript() {
 }
 
 function openDetail(html, source) {
-  state.sourceCard = source || null;
+  state.sourceKey = source
+    ? {
+        model: source.dataset?.model || "",
+        service: source.dataset?.service || "",
+        metric: source.dataset?.metric || "",
+        disk: source.dataset?.disk || "",
+      }
+    : null;
   $("detail-body").innerHTML = html;
   const dialog = $("detail");
   dialog.classList.toggle("expanding", !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -280,7 +338,7 @@ function openDetail(html, source) {
 
 function closeDetail() {
   $("detail").close();
-  state.sourceCard?.focus?.();
+  restoreFocus(state.sourceKey);
 }
 
 function metricDetail(id) {
@@ -299,8 +357,21 @@ function metricDetail(id) {
     openDetail(`<h2>GPU</h2><p>Utilisation ${escapeHtml(s.gpu?.util == null ? "Unknown" : `${round(s.gpu.util)}%`)}</p><p>${escapeHtml(round(s.gpu?.in_use_mb, 0))} MB in use, ${escapeHtml(round(s.gpu?.alloc_mb, 0))} MB allocated.</p>`);
     return;
   }
-  const procs = (s.procs?.by_cpu || []).map((proc) => `<li>${escapeHtml(proc.name)} · ${escapeHtml(round(proc.cpu))}% CPU · ${escapeHtml(round(proc.mem_mb, 0))} MB</li>`).join("");
-  openDetail(`<h2>${escapeHtml(id)}</h2><p>Top processes</p><ul>${procs || "<li>No process sample</li>"}</ul>`);
+  if (id === "net-in" || id === "net-out") {
+    openDetail(`<h2>Network</h2><p>Receive ${escapeHtml(fmtBps(s.net?.in_bps))}</p><p>Send ${escapeHtml(fmtBps(s.net?.out_bps))}</p><p>Sampled ${escapeHtml(sampleTime(s.ts))}</p>`);
+    return;
+  }
+  if (id === "thermal") {
+    openDetail(`<h2>Thermal</h2><p>${escapeHtml(s.thermal?.state ?? "unknown")}</p><p>${escapeHtml(s.thermal?.detail || "No thermal detail")}</p>`);
+    return;
+  }
+  if (id === "uptime") {
+    const hours = Math.floor((s.uptime_s || 0) / 3600);
+    const minutes = Math.floor(((s.uptime_s || 0) % 3600) / 60);
+    openDetail(`<h2>Uptime</h2><p>${escapeHtml(hours)} h ${escapeHtml(minutes)} min</p><p>Sampled ${escapeHtml(new Date(s.ts).toLocaleString())}</p>`);
+    return;
+  }
+  openDetail(`<h2>${escapeHtml(id)}</h2><p>No extra detail for this reading.</p>`);
 }
 
 async function refresh() {
@@ -311,16 +382,18 @@ async function refresh() {
     api("/api/services"),
     api("/api/actions"),
   ]);
+  const focus = focusSnapshot();
   state.stats = stats;
   state.history = history;
   state.models = models.models;
   state.services = services.services;
   state.actions = actions.actions;
   $("demo-banner").hidden = !stats.demo;
-  renderHealth();
-  renderModels();
-  renderServices();
+  if (changed("health", { stats, history, loaded: models.models.filter((model) => model.state === "loaded") })) renderHealth();
+  if (changed("models", models.models)) renderModels();
+  if (changed("services", { services: services.services, actions: actions.actions })) renderServices();
   fillChatSelectors();
+  restoreFocus(focus);
 }
 
 function parseSseChunk(part) {
@@ -450,7 +523,7 @@ function bind() {
     btn.addEventListener("click", () => setView(btn.dataset.view));
   });
   $("theme-toggle").addEventListener("click", () => {
-    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    const next = resolvedTheme() === "dark" ? "light" : "dark";
     localStorage.setItem("studio-theme", next);
     applyTheme(next);
     renderHealth();
@@ -484,7 +557,7 @@ function bind() {
         const actions = model.source === "lmstudio" && state.session?.actionsEnabled
           ? `<p><button type="button" class="primary" data-model-action="${escapeHtml(model.state === "loaded" ? "lmstudio:unload" : "lmstudio:load")}" data-model-id="${escapeHtml(model.id)}">${escapeHtml(model.state === "loaded" ? "Unload" : "Load")} ${escapeHtml(model.name)}</button></p>`
           : "";
-        openDetail(`<h2>${escapeHtml(model.name)}</h2><p>${escapeHtml(model.source)} · ${escapeHtml(model.state)}</p><p><span class="badge ${escapeHtml(model.architecture)}">${escapeHtml(model.architectureLabel)}</span></p><p>Context ${escapeHtml(model.maxContext ?? "unknown")} · ${escapeHtml(model.quantization || "quantization unknown")}</p>${actions}`, modelBtn);
+        openDetail(`<h2>${escapeHtml(model.name)}</h2><p>${escapeHtml(providerLabel(model.source))} · ${escapeHtml(model.state)}</p><p><span class="badge ${escapeHtml(model.architecture)}">${escapeHtml(model.architectureLabel)}</span></p><p>Context ${escapeHtml(model.maxContext ?? "unknown")} · ${escapeHtml(model.quantization || "quantization unknown")}</p>${actions}`, modelBtn);
       }
     }
     const modelAction = event.target.closest("[data-model-action]");
@@ -530,7 +603,24 @@ async function boot() {
   state.session = await api("/api/session");
   await refresh();
   renderTranscript();
-  setInterval(() => refresh().catch(() => {}), 4000);
+  const startPoll = () => {
+    if (state.poll) return;
+    state.poll = setInterval(() => {
+      if (!document.hidden) refresh().catch(() => {});
+    }, 4000);
+  };
+  const stopPoll = () => {
+    clearInterval(state.poll);
+    state.poll = null;
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopPoll();
+    else {
+      refresh().catch(() => {});
+      startPoll();
+    }
+  });
+  if (!document.hidden) startPoll();
 }
 
 boot().catch((error) => {

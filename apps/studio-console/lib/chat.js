@@ -32,6 +32,11 @@ function watchDisconnect(req, res, abort) {
   req.on("aborted", stop);
   res.on("close", stop);
   req.socket?.on("close", stop);
+  return () => {
+    req.off("aborted", stop);
+    res.off("close", stop);
+    req.socket?.off("close", stop);
+  };
 }
 
 export async function streamChat(config, body, req, res) {
@@ -50,7 +55,7 @@ export async function streamChat(config, body, req, res) {
   }
 
   const abort = new AbortController();
-  watchDisconnect(req, res, abort);
+  const unwatch = watchDisconnect(req, res, abort);
 
   if (config.demo) {
     res.writeHead(200, {
@@ -68,6 +73,7 @@ export async function streamChat(config, body, req, res) {
       res.write("data: [DONE]\n\n");
       res.end();
     }
+    unwatch();
     return;
   }
 
@@ -110,6 +116,7 @@ export async function streamChat(config, body, req, res) {
     });
     for await (const chunk of upstream.body) {
       if (abort.signal.aborted) break;
+      streamed.bump();
       res.write(chunk);
     }
     if (!res.writableEnded) res.end();
@@ -128,5 +135,6 @@ export async function streamChat(config, body, req, res) {
     }
   } finally {
     cleanup();
+    unwatch();
   }
 }

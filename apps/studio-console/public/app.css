@@ -80,6 +80,7 @@ html[data-theme="dark"] .backdrop { filter: saturate(0.85) brightness(0.42); }
 .eyebrow { margin: 0; color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
 h1, h2, h3 { margin: 0; }
 h1 { font-size: 1.15rem; }
+.title-short { display: none; }
 .demo {
   margin-left: auto;
   padding: 6px 10px;
@@ -160,11 +161,23 @@ canvas { width: 100%; height: 220px; display: block; }
   font-size: 12px;
   font-weight: 700;
 }
-.badge.moe { color: #7a4b00; }
-.badge.dense { color: #1d4f8a; }
-.badge.unknown { color: var(--muted); }
-.badge.up { color: var(--ok); }
-.badge.down { color: var(--bad); }
+.badge.moe { color: #5c3200; background: #f4ddb0; }
+.badge.dense { color: #0f3d6e; background: #d5e6f8; }
+.badge.unknown { color: #243840; background: #e4ecee; }
+.badge.up { color: #0d4f30; background: #d4f3e2; }
+.badge.down { color: #7a1d1d; background: #f8d6d6; }
+html[data-theme="dark"] .badge.moe { color: #ffe7b0; background: #5a3c0d; }
+html[data-theme="dark"] .badge.dense { color: #d6e8ff; background: #1b3d63; }
+html[data-theme="dark"] .badge.unknown { color: #e7f2f4; background: #2a3c44; }
+html[data-theme="dark"] .badge.up { color: #d4f8e4; background: #164a32; }
+html[data-theme="dark"] .badge.down { color: #ffd6d6; background: #5a2424; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .badge.moe { color: #ffe7b0; background: #5a3c0d; }
+  html:not([data-theme="light"]) .badge.dense { color: #d6e8ff; background: #1b3d63; }
+  html:not([data-theme="light"]) .badge.unknown { color: #e7f2f4; background: #2a3c44; }
+  html:not([data-theme="light"]) .badge.up { color: #d4f8e4; background: #164a32; }
+  html:not([data-theme="light"]) .badge.down { color: #ffd6d6; background: #5a2424; }
+}
 .glyph {
   width: 42px;
   height: 42px;
@@ -240,8 +253,15 @@ select, input, textarea {
 }
 
 @media (max-width: 899px) {
-  .top { padding: 8px 10px; }
-  h1 { font-size: 1.05rem; }
+  .top { padding: 8px 10px; flex-wrap: nowrap; gap: 8px; }
+  .brand { flex: 1; min-width: 0; }
+  .eyebrow { display: none; }
+  h1 { font-size: 1rem; white-space: nowrap; }
+  .title-full { display: none; }
+  .title-short { display: inline; }
+  .mark { width: 32px; height: 32px; }
+  .demo { margin-left: 0; white-space: nowrap; padding: 4px 8px; }
+  #theme-toggle { flex: 0 0 auto; min-height: 36px; padding: 0 10px; }
   .metric { padding: 10px 12px; }
   .metric strong { font-size: 1.2rem; }
   canvas { height: 160px; }

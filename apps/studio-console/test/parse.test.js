@@ -1,10 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { coreBusyDelta, memoryUsedBytes, parseDf, parseNetstat, parseVmStat, pickDisks, pressureLabel } from "../lib/parse.js";
-import { normalizeStats, normalizeTs } from "../lib/units.js";
+import { normalizeStats, normalizeTs, roundNumber } from "../lib/units.js";
 import { assertSafeOpenUrl } from "../lib/bind.js";
 import { parseCookies } from "../lib/security.js";
 import { decorateModel, labelArchitecture } from "../lib/models.js";
+
+test("missing readings stay null instead of becoming zero", () => {
+  assert.equal(roundNumber(null), null);
+  assert.equal(roundNumber(undefined), null);
+  const stats = normalizeStats({ ts: Date.now(), gpu: { util: null, in_use_mb: null } });
+  assert.equal(stats.gpu.util, null);
+});
 
 test("unix seconds become milliseconds", () => {
   assert.equal(normalizeTs(1_700_000_000), 1_700_000_000_000);
