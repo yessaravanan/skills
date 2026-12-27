@@ -11,7 +11,7 @@ Use it when the work is a local-AI control surface: hardware health, model inven
 ## What good looks like
 
 - The first screen answers whether the Studio is healthy and which models are loaded.
-- Glass panels sit over an original backdrop, and the same panel stays readable in light mode, dark mode, and reduced transparency.
+- Warm clay cards and local 3D artwork stay readable in light mode and dark mode.
 - Opening a model or service keeps that object identifiable, and closing returns to the card that was tapped.
 - Every model shows MoE, Dense, or Unknown.
 - The server refuses a public bind, keeps secrets out of logs, and will not run a command the browser invented.
@@ -26,4 +26,4 @@ and show me phone and desktop screenshots in light and dark mode.
 
 ## Boundaries
 
-Do not copy another product's screenshots, sample apps, or runbooks into this skill. Use original prose, code, and SVG or CSS artwork. Put machine-specific values in a gitignored local config. Leave launch agents uninstalled unless the owner asks for that step separately.
+Do not copy another product's screenshots, sample apps, or runbooks into this skill. Use original prose, code, and local clay artwork. Put machine-specific values in a gitignored local config. Leave launch agents uninstalled unless the owner asks for that step separately.

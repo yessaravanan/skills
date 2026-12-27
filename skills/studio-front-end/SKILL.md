@@ -16,7 +16,7 @@ For a visual change, keep collectors and security rules stable. For a collector 
 ## Build against real constraints
 
 1. **Look at the target devices.** Check a phone-width portrait view, a tablet split, and a wide desktop window. The Mac that serves the console may have only Command Line Tools, so ship plain HTML, CSS, and JavaScript with a Node server and no Xcode, SwiftUI, or bundler requirement.
-2. **Give glass a substrate.** Place an original backdrop with more than one colour field behind translucent panels so neighbouring surfaces pick up different local colour. Keep type and charts sharp. Provide an opaque fallback when the browser asks for reduced transparency or more contrast.
+2. **Use the clay tray.** Place warm matte cards on an off-white ground, with local clay artwork for the Studio, models, and services. Keep type and charts sharp. Light mode is the default unless the person has chosen a theme.
 3. **Let the selected object lead.** A model, disk, metric, or service the person taps should open its detail and return to the same card. Preserve chat provider and model across refresh. Honour reduced motion. Never animate a privacy cover away slowly.
 
 Example: opening Memory shows app, wired, compressed, and cached figures, then Close returns to the Memory card. Changing Chat from LM Studio to LiteRT-LM keeps that provider after the next poll.

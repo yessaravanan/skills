@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Studio Console</title>
-    <link rel="icon" href="/art/mark.svg" type="image/svg+xml">
+    <link rel="icon" href="/art/mac-studio.webp" type="image/webp">
     <link rel="stylesheet" href="/app.css">
   </head>
   <body>
@@ -29,11 +29,10 @@
       <symbol id="i-open" viewBox="0 0 24 24"><path d="M10 6H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-3M13 5h6v6M11 13l8-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
       <symbol id="i-model" viewBox="0 0 24 24"><path d="M12 4 5 8v8l7 4 7-4V8l-7-4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></symbol>
     </svg>
-    <div class="backdrop" aria-hidden="true"></div>
     <a class="skip" href="#main">Skip to content</a>
     <div class="shell">
       <header class="top">
-        <img class="mark" src="/art/mark.svg" alt="">
+        <img class="mark" src="/art/mac-studio.webp" alt="">
         <div class="brand">
           <p class="eyebrow">Mac Studio</p>
           <h1><span class="title-full">Studio Console</span><span class="title-short">Console</span></h1>
@@ -58,7 +57,10 @@
             <h2 id="health-title">Hardware health</h2>
             <p id="health-age" class="muted">Waiting for the first sample</p>
           </div>
-          <div id="metric-grid" class="hero-grid"></div>
+          <article class="hero-card">
+            <img class="studio-render" src="/art/mac-studio.webp" alt="Mac Studio">
+            <div class="hero-meters" id="hero-meters"></div>
+          </article>
           <div id="stat-strip" class="stat-strip"></div>
           <div class="chart-grid">
             <article class="panel">
@@ -105,7 +107,7 @@
             <h2 id="models-title">Local models</h2>
             <p class="muted">Each model is labelled MoE, Dense, or Unknown.</p>
           </div>
-          <div id="model-grid" class="model-list"></div>
+          <div id="model-grid" class="tile-grid"></div>
         </section>
 
         <section id="view-services" class="view" hidden aria-labelledby="services-title">
@@ -113,7 +115,7 @@
             <h2 id="services-title">AI services</h2>
             <p class="muted">Probes stay on loopback or Tailscale. Hermes is never proxied.</p>
           </div>
-          <div id="service-grid" class="service-list"></div>
+          <div id="service-grid" class="tile-grid"></div>
           <article class="panel">
             <h3>Management</h3>
             <p id="action-note" class="muted">Actions stay off until local config enables them.</p>

@@ -25,19 +25,42 @@ const $ = (id) => document.getElementById(id);
 function themePref() {
   const forced = new URLSearchParams(location.search).get("theme");
   if (forced === "light" || forced === "dark") return forced;
-  return localStorage.getItem("studio-theme") || "";
+  return localStorage.getItem("studio-theme") || "light";
 }
 
 function applyTheme(theme) {
-  if (theme) document.documentElement.dataset.theme = theme;
-  else delete document.documentElement.dataset.theme;
+  document.documentElement.dataset.theme = theme === "dark" ? "dark" : "light";
 }
 
 function resolvedTheme() {
-  if (document.documentElement.dataset.theme === "light" || document.documentElement.dataset.theme === "dark") {
-    return document.documentElement.dataset.theme;
-  }
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+}
+
+function modelArt(architecture) {
+  if (architecture === "moe") return "/art/moe.webp";
+  if (architecture === "dense") return "/art/dense.webp";
+  return "/art/unknown.webp";
+}
+
+function serviceArt(service) {
+  const key = `${service.id || ""} ${service.name || ""}`.toLowerCase();
+  if (key.includes("lm studio") || key.includes("lmstudio")) return "/art/lmstudio.webp";
+  if (key.includes("omniroute")) return "/art/omniroute.webp";
+  if (key.includes("hermes")) return "/art/hermes.webp";
+  if (key.includes("switchboard")) return "/art/switchboard.webp";
+  if (key.includes("litert")) return "/art/litert.webp";
+  if (key.includes("studio monitor") || key.includes("studio-monitor")) return "/art/studio-monitor.webp";
+  if (key.includes("learnharness") || key.includes("learn harness")) return "/art/learnharness.webp";
+  return "/art/service.webp";
+}
+
+function clayIcon(src, alt) {
+  return `<img class="clay" src="${escapeHtml(src)}" alt="${escapeHtml(alt)}">`;
+}
+
+function meter(id, label, value, pct, tone) {
+  const width = Math.max(0, Math.min(100, Number(pct) || 0));
+  return `<button type="button" class="meter" data-metric="${escapeHtml(id)}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><span class="meter-bar ${escapeHtml(tone)}"><i data-used="${escapeHtml(String(width))}"></i></span></button>`;
 }
 
 function providerLabel(source) {
@@ -187,11 +210,16 @@ function renderHealth() {
   const s = state.stats;
   if (!s) return;
   $("health-age").textContent = sampleTime(s.ts);
-  $("metric-grid").innerHTML = [
-    hero("cpu", "cpu", "CPU", `${round(s.cpu?.busy)}%`, `${s.cpu?.ncpu ?? "—"} cores`, s.cpu?.busy),
-    hero("gpu", "gpu", "GPU", s.gpu?.util == null ? "Unknown" : `${round(s.gpu.util)}%`, s.gpu?.in_use_mb == null ? "No GPU sample" : `${round(s.gpu.in_use_mb, 0)} MB in use`, s.gpu?.util),
-    hero("mem", "memory", "Memory", `${round(s.mem?.used_pct)}%`, `${round(s.mem?.used_gb)} / ${round(s.mem?.total_gb)} GB · ${s.mem?.pressure ?? "unknown"}`, s.mem?.used_pct),
-  ].join("");
+  $("hero-meters").innerHTML = `
+    <p class="hero-kicker">Mac Studio</p>
+    <p class="hero-status"><i></i>${s.demo ? "Sample" : "Online"}</p>
+    ${meter("cpu", "CPU", `${round(s.cpu?.busy)}%`, s.cpu?.busy, "cpu")}
+    ${meter("gpu", "GPU", s.gpu?.util == null ? "Unknown" : `${round(s.gpu.util)}%`, s.gpu?.util, "gpu")}
+    ${meter("mem", "Memory", `${round(s.mem?.used_pct)}%`, s.mem?.used_pct, "mem")}
+  `;
+  $("hero-meters").querySelectorAll("[data-used]").forEach((bar) => {
+    bar.style.width = `${Math.max(0, Math.min(100, Number(bar.dataset.used) || 0))}%`;
+  });
   $("stat-strip").innerHTML = [
     stat("swap", "swap", "Swap", `${round(s.mem?.swap?.used_mb, 0)} MB`, `${round(s.mem?.swap?.free_mb, 0)} MB free`),
     stat("net-in", "net", "Network in", fmtBps(s.net?.in_bps), "Receive"),
@@ -199,13 +227,9 @@ function renderHealth() {
     stat("thermal", "thermal", "Thermal", s.thermal?.state ?? "unknown", s.thermal?.detail ?? ""),
     stat("uptime", "uptime", "Uptime", formatUptime(s.uptime_s), "Since boot"),
   ].join("");
-  drawSpark("cpu", "cpu");
-  drawSpark("gpu", "gpu");
-  drawSpark("mem", "mem_pct");
-
   $("disk-list").innerHTML = (s.disk || []).map((disk) => `
     <button type="button" class="disk" data-disk="${escapeHtml(disk.mount)}">
-      <span class="disk-top"><span>${escapeHtml(disk.name)}<br><small>${escapeHtml(disk.internal ? "Internal" : "External")} · ${escapeHtml(disk.mount)}</small></span><strong>${escapeHtml(round(disk.used_pct))}% · ${escapeHtml(round(disk.free_gb))} GB free</strong></span>
+      <span class="disk-top">${clayIcon("/art/disk.webp", "")}<span>${escapeHtml(disk.name)}<br><small>${escapeHtml(disk.internal ? "Internal" : "External")} · ${escapeHtml(disk.mount)}</small></span><strong>${escapeHtml(round(disk.used_pct))}% · ${escapeHtml(round(disk.free_gb))} GB free</strong></span>
       <span class="bar"><i data-used="${escapeHtml(round(disk.used_pct))}"></i></span>
     </button>
   `).join("") || `<p class="muted">No disks reported.</p>`;
@@ -216,7 +240,7 @@ function renderHealth() {
   const loaded = state.models.filter((model) => model.state === "loaded");
   $("loaded-list").innerHTML = loaded.map((model) => `
     <button type="button" class="row" data-model="${escapeHtml(model.id)}">
-      <span>${escapeHtml(model.name)}</span>
+      <span class="row-main">${clayIcon(modelArt(model.architecture), "")}<span>${escapeHtml(model.name)}</span></span>
       <span class="badge ${escapeHtml(model.architecture)}">${escapeHtml(model.architectureLabel)}</span>
     </button>
   `).join("") || `<p class="muted">No loaded models.</p>`;
@@ -376,12 +400,10 @@ function drawChart(canvas, name, series, readout, format) {
 
 function renderModels() {
   $("model-grid").innerHTML = state.models.map((model) => `
-    <button type="button" class="model-row" data-model="${escapeHtml(model.id)}">
-      ${glyph("model")}
-      <span class="model-copy">
-        <h3>${escapeHtml(model.name)}</h3>
-        <small>${escapeHtml(providerLabel(model.source))} · ${escapeHtml(model.maxContext ? `${model.maxContext.toLocaleString()} context` : "Context unknown")} · ${escapeHtml(model.quantization || "Quantization unknown")}</small>
-      </span>
+    <button type="button" class="tile tint-${escapeHtml(model.architecture || "unknown")}" data-model="${escapeHtml(model.id)}">
+      ${clayIcon(modelArt(model.architecture), model.architectureLabel)}
+      <h3>${escapeHtml(model.name)}</h3>
+      <small>${escapeHtml(providerLabel(model.source))} · ${escapeHtml(model.maxContext ? `${model.maxContext.toLocaleString()} context` : "Context unknown")} · ${escapeHtml(model.quantization || "Quant unknown")}</small>
       <span class="meta">
         <span class="badge ${escapeHtml(model.state === "loaded" ? "loaded" : "idle")}"><i class="loaded-dot ${model.state === "loaded" ? "on" : ""}"></i>${escapeHtml(stateLabel(model.state))}</span>
         <span class="badge ${escapeHtml(model.architecture)}">${escapeHtml(model.architectureLabel)}</span>
@@ -399,17 +421,15 @@ function renderServices() {
         ? `<span class="open-link is-disabled" aria-disabled="true"><svg class="icon" aria-hidden="true"><use href="#i-open"></use></svg>Open</span>`
         : `<span class="open-slot" aria-hidden="true"></span>`;
     const note = service.localOnly ? "Local only" : service.studioOnly && !service.openUrl ? "Open on the Studio" : service.status === "up" ? "Reachable" : "Not reachable";
-    return `<div class="service-row">
+    return `<article class="tile service-tile tint-service">
       <button type="button" class="service-main" data-service="${escapeHtml(service.id)}">
-        ${glyph("services")}
-        <span class="service-copy">
-          <h3>${escapeHtml(service.name)}</h3>
-          <small>${escapeHtml(note)}</small>
-        </span>
+        ${clayIcon(serviceArt(service), service.name)}
+        <h3>${escapeHtml(service.name)}</h3>
+        <small>${escapeHtml(note)}</small>
+        <span class="service-status"><i class="status-dot ${escapeHtml(service.status)}"></i><span class="badge ${escapeHtml(service.status)}">${escapeHtml(service.status === "up" ? "Up" : service.status === "down" ? "Down" : service.status)}</span></span>
       </button>
-      <span class="service-status"><i class="status-dot ${escapeHtml(service.status)}"></i><span class="badge ${escapeHtml(service.status)}">${escapeHtml(service.status === "up" ? "Up" : service.status === "down" ? "Down" : service.status)}</span></span>
       ${open}
-    </div>`;
+    </article>`;
   }).join("");
   $("action-note").textContent = state.session?.actionsEnabled
     ? "Restart actions are enabled. Load and unload live on each LM Studio model."
@@ -440,7 +460,7 @@ function fillChatSelectors() {
   state.chatProvider = providerSelect.value;
   const models = currentModels();
   const modelHtml = models.map((model) => (
-    `<option value="${escapeHtml(model.id)}">${escapeHtml(model.name)}</option>`
+    `<option value="${escapeHtml(model.id)}">${escapeHtml(model.name)} · ${escapeHtml(model.architectureLabel)}</option>`
   )).join("") || `<option value="">No models for this provider</option>`;
   if (modelSelect.innerHTML !== modelHtml) modelSelect.innerHTML = modelHtml;
   if ([...modelSelect.options].some((option) => option.value === keepModel)) modelSelect.value = keepModel;
@@ -731,7 +751,7 @@ function bind() {
   $("chat-form").addEventListener("submit", sendChat);
   $("chat-input").addEventListener("input", growComposer);
   $("chat-input").addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" || event.shiftKey) return;
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
     if (!window.matchMedia("(min-width: 900px)").matches) return;
     event.preventDefault();
     $("chat-form").requestSubmit();

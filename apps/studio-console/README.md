@@ -13,7 +13,7 @@ cd apps/studio-console
 node server.js --demo
 ```
 
-Open [http://127.0.0.1:8792](http://127.0.0.1:8792). The header shows **Sample data**. Demo mode does not call LM Studio, `lms`, or launchd.
+Open [http://127.0.0.1:8792](http://127.0.0.1:8792). The header shows **Sample data**. Demo mode does not call LM Studio, `lms`, or launchd. The console uses a warm clay visual style with local artwork, and light mode is the default until a theme is chosen.
 
 ## Run on the Mac Studio
 
