@@ -109,6 +109,7 @@ function setView(view) {
   document.querySelectorAll("[data-view]").forEach((btn) => {
     btn.classList.toggle("is-active", btn.dataset.view === view);
   });
+  if (view === "health") requestAnimationFrame(() => renderHealth());
 }
 
 function glyph(name) {
@@ -158,10 +159,34 @@ function sampleTime(ts) {
   return Number.isNaN(date.getTime()) ? "unknown time" : date.toLocaleTimeString();
 }
 
+function sampleStamp(row) {
+  if (row?.ts != null) return sampleTime(row.ts);
+  if (row?.iso) return sampleTime(row.iso);
+  return "unknown time";
+}
+
+function growComposer() {
+  const input = $("chat-input");
+  input.style.height = "auto";
+  input.style.height = `${Math.min(140, input.scrollHeight)}px`;
+}
+
+function updateChatArch() {
+  const badge = $("chat-arch");
+  const model = currentModels().find((item) => item.id === $("chat-model").value);
+  if (!model) {
+    badge.hidden = true;
+    return;
+  }
+  badge.hidden = false;
+  badge.className = `badge ${model.architecture || "unknown"}`;
+  badge.textContent = model.architectureLabel || "Unknown";
+}
+
 function renderHealth() {
   const s = state.stats;
   if (!s) return;
-  $("health-age").textContent = `${s.demo ? "Sample data · " : ""}${sampleTime(s.ts)}`;
+  $("health-age").textContent = sampleTime(s.ts);
   $("metric-grid").innerHTML = [
     hero("cpu", "cpu", "CPU", `${round(s.cpu?.busy)}%`, `${s.cpu?.ncpu ?? "—"} cores`, s.cpu?.busy),
     hero("gpu", "gpu", "GPU", s.gpu?.util == null ? "Unknown" : `${round(s.gpu.util)}%`, s.gpu?.in_use_mb == null ? "No GPU sample" : `${round(s.gpu.in_use_mb, 0)} MB in use`, s.gpu?.util),
@@ -208,11 +233,11 @@ function renderHealth() {
 }
 
 function formatCompute(row) {
-  return `${row.iso || ""} · CPU ${round(row.cpu)}% · GPU ${round(row.gpu)}%`;
+  return `${sampleStamp(row)} · CPU ${round(row.cpu)}% · GPU ${round(row.gpu)}%`;
 }
 
 function formatMemory(row) {
-  return `${row.iso || ""} · memory ${round(row.mem_pct)}% · swap ${round(row.swap_mb, 0)} MB`;
+  return `${sampleStamp(row)} · memory ${round(row.mem_pct)}% · swap ${round(row.swap_mb, 0)} MB`;
 }
 
 function drawSpark(id, key) {
@@ -367,9 +392,12 @@ function renderModels() {
 
 function renderServices() {
   $("service-grid").innerHTML = state.services.map((service) => {
-    const open = service.openUrl && /^https?:\/\//.test(service.openUrl)
-      ? `<a class="open-link" href="${escapeHtml(service.openUrl)}"><svg class="icon" aria-hidden="true"><use href="#i-open"></use></svg>Open</a>`
-      : "";
+    const canOpen = Boolean(service.openUrl && /^https?:\/\//.test(service.openUrl) && service.status === "up");
+    const open = canOpen
+      ? `<a class="open-link" href="${escapeHtml(service.openUrl)}" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="#i-open"></use></svg>Open</a>`
+      : service.openUrl
+        ? `<span class="open-link is-disabled" aria-disabled="true"><svg class="icon" aria-hidden="true"><use href="#i-open"></use></svg>Open</span>`
+        : `<span class="open-slot" aria-hidden="true"></span>`;
     const note = service.localOnly ? "Local only" : service.studioOnly && !service.openUrl ? "Open on the Studio" : service.status === "up" ? "Reachable" : "Not reachable";
     return `<div class="service-row">
       <button type="button" class="service-main" data-service="${escapeHtml(service.id)}">
@@ -378,8 +406,8 @@ function renderServices() {
           <h3>${escapeHtml(service.name)}</h3>
           <small>${escapeHtml(note)}</small>
         </span>
-        <span class="meta"><i class="status-dot ${escapeHtml(service.status)}"></i><span class="badge ${escapeHtml(service.status)}">${escapeHtml(service.status === "up" ? "Up" : service.status === "down" ? "Down" : service.status)}</span></span>
       </button>
+      <span class="service-status"><i class="status-dot ${escapeHtml(service.status)}"></i><span class="badge ${escapeHtml(service.status)}">${escapeHtml(service.status === "up" ? "Up" : service.status === "down" ? "Down" : service.status)}</span></span>
       ${open}
     </div>`;
   }).join("");
@@ -412,7 +440,7 @@ function fillChatSelectors() {
   state.chatProvider = providerSelect.value;
   const models = currentModels();
   const modelHtml = models.map((model) => (
-    `<option value="${escapeHtml(model.id)}">${escapeHtml(model.name)} · ${escapeHtml(model.architectureLabel)}</option>`
+    `<option value="${escapeHtml(model.id)}">${escapeHtml(model.name)}</option>`
   )).join("") || `<option value="">No models for this provider</option>`;
   if (modelSelect.innerHTML !== modelHtml) modelSelect.innerHTML = modelHtml;
   if ([...modelSelect.options].some((option) => option.value === keepModel)) modelSelect.value = keepModel;
@@ -421,6 +449,7 @@ function fillChatSelectors() {
     if (loaded) modelSelect.value = loaded.id;
   }
   state.chatModel = modelSelect.value;
+  updateChatArch();
   const current = providers.find((item) => item.id === providerSelect.value);
   $("omni-key-wrap").hidden = !current?.needsBrowserKey;
 }
@@ -527,6 +556,7 @@ async function sendChat(event) {
   const assistant = { role: "assistant", content: "", thinking: "" };
   state.chat.push(assistant);
   $("chat-input").value = "";
+  growComposer();
   renderTranscript();
   $("stop-chat").hidden = false;
   state.abort = new AbortController();
@@ -683,7 +713,9 @@ function bind() {
     if (serviceBtn) {
       const service = state.services.find((item) => item.id === serviceBtn.dataset.service);
       if (service) {
-        const open = service.openUrl && /^https?:\/\//.test(service.openUrl) ? `<p><a href="${escapeHtml(service.openUrl)}">Open</a></p>` : "";
+        const open = service.openUrl && /^https?:\/\//.test(service.openUrl) && service.status === "up"
+          ? `<p><a href="${escapeHtml(service.openUrl)}" target="_blank" rel="noopener noreferrer">Open</a></p>`
+          : "";
         openDetail(`<h2>${escapeHtml(service.name)}</h2><p>${escapeHtml(service.status === "up" ? "Up" : service.status === "down" ? "Down" : service.status)}</p><p>${escapeHtml(service.note || "")}</p>${open}`, serviceBtn);
       }
     }
@@ -692,10 +724,21 @@ function bind() {
     const promptBtn = event.target.closest("[data-prompt]");
     if (promptBtn) {
       $("chat-input").value = promptBtn.dataset.prompt;
+      growComposer();
       $("chat-input").focus();
     }
   });
   $("chat-form").addEventListener("submit", sendChat);
+  $("chat-input").addEventListener("input", growComposer);
+  $("chat-input").addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.shiftKey) return;
+    if (!window.matchMedia("(min-width: 900px)").matches) return;
+    event.preventDefault();
+    $("chat-form").requestSubmit();
+  });
+  window.addEventListener("resize", () => {
+    if (state.view === "health") renderHealth();
+  });
   $("stop-chat").addEventListener("click", () => state.abort?.abort());
   $("new-chat").addEventListener("click", () => {
     state.abort?.abort();
@@ -710,6 +753,7 @@ function bind() {
   });
   $("chat-model").addEventListener("change", () => {
     state.chatModel = $("chat-model").value;
+    updateChatArch();
   });
   $("omni-key").addEventListener("change", loadOmniModels);
 }

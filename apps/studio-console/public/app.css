@@ -175,6 +175,7 @@ main { margin-top: 16px; }
   justify-content: space-between;
   flex-wrap: wrap;
 }
+.section-head p { margin: 0; }
 .muted { color: var(--muted); }
 .error { color: var(--bad); }
 .hero-grid, .stat-strip, .chart-grid, .split { display: grid; gap: var(--space); margin-top: var(--space); }
@@ -261,10 +262,10 @@ canvas { width: 100%; height: 220px; display: block; }
   align-items: center;
   padding: 14px;
 }
-.service-row { grid-template-columns: 1fr auto; }
+.service-row { grid-template-columns: minmax(0, 1fr) 92px 92px; }
 .service-main {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr;
   gap: 12px;
   align-items: center;
   width: 100%;
@@ -293,8 +294,23 @@ canvas { width: 100%; height: 220px; display: block; }
 .loaded-dot, .status-dot {
   width: 8px;
   height: 8px;
+  flex: 0 0 auto;
   border-radius: 99px;
   background: var(--muted);
+}
+.service-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 92px;
+  justify-self: end;
+}
+.open-link, .open-slot { width: 92px; justify-content: center; }
+.open-slot { display: block; }
+.open-link.is-disabled {
+  opacity: 0.42;
+  pointer-events: none;
 }
 .loaded-dot.on, .status-dot.up { background: var(--ok); }
 .status-dot.down { background: var(--bad); }
@@ -315,6 +331,7 @@ canvas { width: 100%; height: 220px; display: block; }
 .badge {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   min-height: 24px;
   padding: 0 8px;
   border-radius: 999px;
@@ -349,7 +366,8 @@ html[data-theme="dark"] .badge.idle { color: #d5e0e4; background: #2a3c44; }
   min-height: calc(100dvh - 168px);
 }
 .chat-head { margin-bottom: 12px; }
-.chat-picks { display: flex; gap: 8px; flex: 1; min-width: 0; }
+.chat-picks { display: flex; gap: 8px; flex: 1; min-width: 0; align-items: center; }
+#chat-arch { flex: 0 0 auto; }
 .omni-key { display: grid; gap: 6px; margin-bottom: 12px; }
 select, input, textarea {
   font: inherit;
@@ -483,6 +501,26 @@ select, input, textarea {
   .model-row .meta { grid-column: 2; }
   .model-copy h3, .service-copy h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .model-copy small { display: block; }
+  #view-models .section-head { gap: 4px; }
+  #view-models .model-list { margin-top: 8px; }
+  .chat-head {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .chat-head h2 { grid-column: 1; grid-row: 1; }
+  #new-chat { grid-column: 2; grid-row: 1; }
+  .chat-picks {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+  }
+  #chat-provider { flex: 0 1 38%; }
+  #chat-model { flex: 1 1 auto; }
+  .service-row { grid-template-columns: minmax(0, 1fr) 84px 76px; }
+  .service-status, .open-link, .open-slot { width: auto; }
+  .service-status { width: 84px; }
+  .open-link, .open-slot { width: 76px; }
   .bottom-nav { background: var(--glass-strong); }
   .sheet {
     max-width: none;
