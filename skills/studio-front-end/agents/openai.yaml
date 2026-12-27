@@ -1,0 +1,4 @@
+interface:
+  display_name: "Studio Front End"
+  short_description: "Private Mac Studio console for health, local models, services, and chat"
+  default_prompt: "Use $studio-front-end to build or revise the private Studio console, keep it on loopback or Tailscale, label every model MoE, Dense, or Unknown, and verify phone and desktop layouts."

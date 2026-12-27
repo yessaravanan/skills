@@ -1,0 +1,72 @@
+# Studio Console
+
+Private web console for a Mac Studio local-AI server. It shows hardware health, local models, AI service status, and streaming chat. The process binds to loopback by default and is meant to sit behind `tailscale serve` on the tailnet only.
+
+This app has no runtime dependencies and no build step. Node 22 or later is enough. The Mac does not need Xcode.
+
+## Preview with sample data
+
+On any machine with Node:
+
+```bash
+cd apps/studio-console
+node server.js --demo
+```
+
+Open [http://127.0.0.1:8792](http://127.0.0.1:8792). The header shows **Sample data**. Demo mode does not call LM Studio, `lms`, or launchd.
+
+## Run on the Mac Studio
+
+1. Copy the example config and edit the local file. Do not commit `config.local.json`.
+
+```bash
+cd apps/studio-console
+cp config.example.json config.local.json
+```
+
+2. Set `allowedHosts` to `127.0.0.1:8792`, `localhost:8792`, and the Studio's MagicDNS name if you will use `tailscale serve`.
+3. Point `lmStudio.baseUrl`, LiteRT-LM, and service probe URLs at the ports those tools actually use. Keep every URL on loopback or a Tailscale address.
+4. Leave `actions.enabled` false until you are ready to allow a named launchd restart or an `lms` load/unload.
+5. Start the server:
+
+```bash
+node server.js
+```
+
+Live collectors use built-in macOS tools (`vm_stat`, `sysctl`, `df`, `netstat`, `ioreg`, `pmset`, `ps`). If Studio Monitor is already running, set `studioMonitor.enabled` to true and the console will prefer `GET /api/stats` and `GET /api/history`.
+
+## Put it behind tailscale serve
+
+Keep the Node process on `127.0.0.1:8792`. Then, on the Studio:
+
+```bash
+tailscale serve --bg 8792
+```
+
+In `config.local.json`:
+
+- set `auth.requireTailscaleLogin` to `true`
+- set `auth.allowedLogins` to the Tailscale login names that may open the console
+- add the MagicDNS host to `allowedHosts`
+
+`tailscale serve` stays on the tailnet. Do not enable Funnel, and do not bind this app to `0.0.0.0` or `::`.
+
+The console does not install a launch agent. Start it yourself, or add a launch agent later if you want it to stay up.
+
+## Chat keys
+
+LM Studio and LiteRT-LM are called from the server on the local machine. OmniRoute is optional. If you enable it, type the key in the browser tab. The key is sent only with that chat request and is not stored or logged by the server.
+
+## Tests
+
+```bash
+cd apps/studio-console
+npm test
+```
+
+## Limits
+
+- GPU utilization depends on `ioreg` fields that vary by macOS release. If the field is missing, the UI shows Unknown.
+- This Linux preview environment cannot collect Apple Silicon GPU or thermal data; use demo mode here.
+- Management actions are allowlisted and off by default. The browser cannot supply a command.
+- Hermes can be probed as a local-only service. This console does not proxy or expose it.

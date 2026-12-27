@@ -1,0 +1,104 @@
+{
+  "bind": "127.0.0.1",
+  "port": 8792,
+  "demo": false,
+  "auth": {
+    "requireTailscaleLogin": false,
+    "allowedLogins": ["user@example.com"]
+  },
+  "allowedHosts": [
+    "127.0.0.1:8792",
+    "localhost:8792",
+    "studio.example.ts.net"
+  ],
+  "studioMonitor": {
+    "enabled": false,
+    "baseUrl": "http://127.0.0.1:8787"
+  },
+  "lmStudio": {
+    "enabled": true,
+    "baseUrl": "http://127.0.0.1:1234"
+  },
+  "openaiServers": [
+    {
+      "id": "litert",
+      "name": "LiteRT-LM",
+      "baseUrl": "http://127.0.0.1:9379",
+      "chat": true
+    }
+  ],
+  "omniroute": {
+    "enabled": false,
+    "name": "OmniRoute",
+    "baseUrl": "http://127.0.0.1:8000"
+  },
+  "modelArchMap": {
+    "example-moe-id": "moe",
+    "example-dense-id": "dense"
+  },
+  "services": [
+    {
+      "id": "lmstudio",
+      "name": "LM Studio",
+      "probeUrl": "http://127.0.0.1:1234/api/v0/models",
+      "openUrl": "http://127.0.0.1:1234",
+      "localOnly": false
+    },
+    {
+      "id": "omniroute",
+      "name": "OmniRoute",
+      "probeUrl": "http://127.0.0.1:8000/v1/models",
+      "openUrl": "http://127.0.0.1:8000",
+      "localOnly": false
+    },
+    {
+      "id": "switchboard",
+      "name": "Switchboard",
+      "probeUrl": "http://127.0.0.1:8780/health",
+      "openUrl": "http://127.0.0.1:8780",
+      "localOnly": false
+    },
+    {
+      "id": "hermes",
+      "name": "Hermes",
+      "probeUrl": "http://127.0.0.1:8642/health",
+      "openUrl": null,
+      "localOnly": true,
+      "note": "Local only. This console does not proxy or expose Hermes."
+    },
+    {
+      "id": "litert",
+      "name": "LiteRT-LM",
+      "probeUrl": "http://127.0.0.1:9379/v1/models",
+      "openUrl": null,
+      "localOnly": true,
+      "note": "OpenAI-compatible local server. Chat uses this endpoint when it is reachable."
+    },
+    {
+      "id": "studio-monitor",
+      "name": "Studio Monitor",
+      "probeUrl": "http://127.0.0.1:8787/api/stats",
+      "openUrl": "http://127.0.0.1:8787",
+      "localOnly": false
+    },
+    {
+      "id": "learnharness",
+      "name": "LearnHarness",
+      "probeUrl": "http://127.0.0.1:8765/health",
+      "openUrl": "http://127.0.0.1:8765",
+      "localOnly": false
+    }
+  ],
+  "actions": {
+    "enabled": false,
+    "lmsBinary": "/usr/local/bin/lms",
+    "launchdAgents": [
+      {
+        "id": "lmstudio-agent",
+        "label": "com.example.lmstudio",
+        "title": "Restart LM Studio agent"
+      }
+    ],
+    "lmStudioModels": true
+  }
+}

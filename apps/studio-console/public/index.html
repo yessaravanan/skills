@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Studio Console</title>
+    <link rel="icon" href="/art/mark.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/app.css">
+  </head>
+  <body>
+    <div class="backdrop" aria-hidden="true"></div>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="shell">
+      <header class="top">
+        <img class="mark" src="/art/mark.svg" alt="">
+        <div>
+          <p class="eyebrow">Mac Studio</p>
+          <h1>Studio Console</h1>
+        </div>
+        <p id="demo-banner" class="demo" hidden>Sample data</p>
+        <div class="top-actions">
+          <button type="button" id="theme-toggle" class="ghost">Theme</button>
+        </div>
+      </header>
+
+      <nav class="rail" aria-label="Console sections">
+        <button type="button" data-view="health" class="nav-btn is-active">Health</button>
+        <button type="button" data-view="models" class="nav-btn">Models</button>
+        <button type="button" data-view="services" class="nav-btn">Services</button>
+        <button type="button" data-view="chat" class="nav-btn">Chat</button>
+      </nav>
+
+      <main id="main">
+        <section id="view-health" class="view is-active" aria-labelledby="health-title">
+          <div class="section-head">
+            <h2 id="health-title">Hardware health</h2>
+            <p id="health-age" class="muted">Waiting for the first sample</p>
+          </div>
+          <div id="metric-grid" class="metric-grid"></div>
+          <div class="chart-grid">
+            <article class="panel">
+              <div class="panel-head">
+                <h3>CPU and GPU</h3>
+                <div class="seg" role="group" aria-label="Compute series">
+                  <button type="button" data-series="cpu" class="is-on">CPU</button>
+                  <button type="button" data-series="gpu" class="is-on">GPU</button>
+                </div>
+              </div>
+              <canvas id="chart-compute" width="640" height="220" tabindex="0" aria-label="CPU and GPU history"></canvas>
+              <p id="chart-compute-readout" class="muted">Move across the chart to read a sample.</p>
+            </article>
+            <article class="panel">
+              <div class="panel-head">
+                <h3>Memory and swap</h3>
+                <p class="muted">Blue: memory % · Amber: swap</p>
+              </div>
+              <canvas id="chart-memory" width="640" height="220" tabindex="0" aria-label="Memory history"></canvas>
+              <p id="chart-memory-readout" class="muted">Used memory and swap over the recent window.</p>
+            </article>
+          </div>
+          <div class="split">
+            <article class="panel">
+              <h3>Disks</h3>
+              <div id="disk-list" class="stack"></div>
+            </article>
+            <article class="panel">
+              <h3>Loaded models</h3>
+              <div id="loaded-list" class="stack"></div>
+            </article>
+          </div>
+        </section>
+
+        <section id="view-models" class="view" hidden aria-labelledby="models-title">
+          <div class="section-head">
+            <h2 id="models-title">Local models</h2>
+            <p class="muted">Each model is labelled MoE, Dense, or Unknown.</p>
+          </div>
+          <div id="model-grid" class="card-grid"></div>
+        </section>
+
+        <section id="view-services" class="view" hidden aria-labelledby="services-title">
+          <div class="section-head">
+            <h2 id="services-title">AI services</h2>
+            <p class="muted">Probes stay on loopback or Tailscale. Hermes is never proxied.</p>
+          </div>
+          <div id="service-grid" class="card-grid"></div>
+          <article class="panel">
+            <h3>Management</h3>
+            <p id="action-note" class="muted">Actions stay off until local config enables them.</p>
+            <div id="action-list" class="stack"></div>
+          </article>
+        </section>
+
+        <section id="view-chat" class="view" hidden aria-labelledby="chat-title">
+          <div class="section-head">
+            <h2 id="chat-title">Chat</h2>
+            <button type="button" id="new-chat" class="ghost">New chat</button>
+          </div>
+          <div class="chat-toolbar">
+            <label>
+              Provider
+              <select id="chat-provider"></select>
+            </label>
+            <label>
+              Model
+              <select id="chat-model"></select>
+            </label>
+            <label id="omni-key-wrap" hidden>
+              OmniRoute key
+              <input id="omni-key" type="password" autocomplete="off" spellcheck="false">
+            </label>
+          </div>
+          <div id="transcript" class="transcript" tabindex="0" aria-live="polite"></div>
+          <form id="chat-form" class="composer">
+            <label class="sr" for="chat-input">Message</label>
+            <textarea id="chat-input" rows="3" placeholder="Ask a local model"></textarea>
+            <div class="composer-actions">
+              <button type="button" id="stop-chat" class="ghost" disabled>Stop</button>
+              <button type="submit" class="primary">Send</button>
+            </div>
+          </form>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="detail" class="sheet">
+      <form method="dialog" class="sheet-card">
+        <button class="ghost close" value="cancel" aria-label="Close detail">Close</button>
+        <div id="detail-body"></div>
+      </form>
+    </dialog>
+
+    <dialog id="confirm" class="sheet">
+      <form method="dialog" class="sheet-card">
+        <h2>Confirm action</h2>
+        <p id="confirm-copy"></p>
+        <div class="composer-actions">
+          <button value="cancel" class="ghost">Cancel</button>
+          <button value="ok" class="primary">Confirm</button>
+        </div>
+      </form>
+    </dialog>
+
+    <nav class="bottom-nav" aria-label="Console sections">
+      <button type="button" data-view="health" class="nav-btn is-active">Health</button>
+      <button type="button" data-view="models" class="nav-btn">Models</button>
+      <button type="button" data-view="services" class="nav-btn">Services</button>
+      <button type="button" data-view="chat" class="nav-btn">Chat</button>
+    </nav>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

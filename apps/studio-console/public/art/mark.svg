@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Studio Console">
+  <defs>
+    <linearGradient id="g" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7dd3c7"/>
+      <stop offset="1" stop-color="#3d6f8f"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="10" width="52" height="40" rx="12" fill="url(#g)"/>
+  <rect x="14" y="18" width="22" height="8" rx="4" fill="#f4fbfa" opacity=".9"/>
+  <rect x="14" y="30" width="36" height="4" rx="2" fill="#f4fbfa" opacity=".55"/>
+  <rect x="14" y="38" width="28" height="4" rx="2" fill="#f4fbfa" opacity=".4"/>
+  <circle cx="46" cy="22" r="5" fill="#f2c14e"/>
+</svg>
