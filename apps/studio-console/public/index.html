@@ -13,14 +13,12 @@
     <div class="shell">
       <header class="top">
         <img class="mark" src="/art/mark.svg" alt="">
-        <div>
+        <div class="brand">
           <p class="eyebrow">Mac Studio</p>
           <h1>Studio Console</h1>
         </div>
         <p id="demo-banner" class="demo" hidden>Sample data</p>
-        <div class="top-actions">
-          <button type="button" id="theme-toggle" class="ghost">Theme</button>
-        </div>
+        <button type="button" id="theme-toggle" class="ghost">Theme</button>
       </header>
 
       <nav class="rail" aria-label="Console sections">
@@ -47,14 +45,15 @@
                 </div>
               </div>
               <canvas id="chart-compute" width="640" height="220" tabindex="0" aria-label="CPU and GPU history"></canvas>
-              <p id="chart-compute-readout" class="muted">Move across the chart to read a sample.</p>
+              <p class="legend"><span class="swatch cpu"></span>CPU <span class="swatch gpu"></span>GPU</p>
+              <p id="chart-compute-readout" class="muted">Use arrow keys or the pointer to read a sample.</p>
             </article>
             <article class="panel">
               <div class="panel-head">
                 <h3>Memory and swap</h3>
-                <p class="muted">Blue: memory % · Amber: swap</p>
               </div>
-              <canvas id="chart-memory" width="640" height="220" tabindex="0" aria-label="Memory history"></canvas>
+              <canvas id="chart-memory" width="640" height="220" tabindex="0" aria-label="Memory and swap history"></canvas>
+              <p class="legend"><span class="swatch mem"></span>Memory % <span class="swatch swap"></span>Swap</p>
               <p id="chart-memory-readout" class="muted">Used memory and swap over the recent window.</p>
             </article>
           </div>
@@ -87,6 +86,7 @@
           <article class="panel">
             <h3>Management</h3>
             <p id="action-note" class="muted">Actions stay off until local config enables them.</p>
+            <p id="action-error" class="error" hidden></p>
             <div id="action-list" class="stack"></div>
           </article>
         </section>
@@ -124,10 +124,10 @@
     </div>
 
     <dialog id="detail" class="sheet">
-      <form method="dialog" class="sheet-card">
-        <button class="ghost close" value="cancel" aria-label="Close detail">Close</button>
+      <div class="sheet-card">
+        <button type="button" class="ghost close" id="detail-close" aria-label="Close detail">Close</button>
         <div id="detail-body"></div>
-      </form>
+      </div>
     </dialog>
 
     <dialog id="confirm" class="sheet">

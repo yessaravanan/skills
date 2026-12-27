@@ -3,7 +3,7 @@
   "port": 8792,
   "demo": false,
   "auth": {
-    "requireTailscaleLogin": false,
+    "requireTailscaleLogin": true,
     "allowedLogins": ["user@example.com"]
   },
   "allowedHosts": [
@@ -24,7 +24,8 @@
       "id": "litert",
       "name": "LiteRT-LM",
       "baseUrl": "http://127.0.0.1:9379",
-      "chat": true
+      "chat": true,
+      "treatListedAsLoaded": true
     }
   ],
   "omniroute": {
@@ -33,8 +34,12 @@
     "baseUrl": "http://127.0.0.1:8000"
   },
   "modelArchMap": {
-    "example-moe-id": "moe",
-    "example-dense-id": "dense"
+    "gpt-oss-20b": "moe",
+    "gemma-4-26b-a4b": "moe",
+    "nemotron-labs-cascade-3-30b-a3b": "moe",
+    "gemma-4-e2b": "dense",
+    "gemma-4-e4b": "dense",
+    "qwen3.5-9b": "dense"
   },
   "services": [
     {
@@ -48,14 +53,14 @@
       "id": "omniroute",
       "name": "OmniRoute",
       "probeUrl": "http://127.0.0.1:8000/v1/models",
-      "openUrl": "http://127.0.0.1:8000",
+      "openUrl": "https://studio.example.ts.net:8000",
       "localOnly": false
     },
     {
       "id": "switchboard",
       "name": "Switchboard",
       "probeUrl": "http://127.0.0.1:8780/health",
-      "openUrl": "http://127.0.0.1:8780",
+      "openUrl": "https://studio.example.ts.net:8780",
       "localOnly": false
     },
     {
@@ -85,13 +90,13 @@
       "id": "learnharness",
       "name": "LearnHarness",
       "probeUrl": "http://127.0.0.1:8765/health",
-      "openUrl": "http://127.0.0.1:8765",
+      "openUrl": "https://studio.example.ts.net:8765",
       "localOnly": false
     }
   ],
   "actions": {
     "enabled": false,
-    "lmsBinary": "/usr/local/bin/lms",
+    "lmsBinary": "",
     "launchdAgents": [
       {
         "id": "lmstudio-agent",

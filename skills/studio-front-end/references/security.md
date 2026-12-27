@@ -4,9 +4,10 @@ The console is a private tool on one Mac Studio. Treat every browser request as 
 
 ## Bind and exposure
 
-- Default bind is `127.0.0.1`. A Tailscale address on this machine is allowed when the owner sets it.
+- Default bind is `127.0.0.1`. Live mode stays on loopback so the console can trust identity headers added by `tailscale serve`.
 - Refuse `0.0.0.0`, `::`, and any address that is not loopback or Tailscale.
-- Intended remote access is `tailscale serve` on the tailnet only. Do not enable Funnel, public DNS, or a reverse proxy that faces the internet.
+- Intended remote access is `tailscale serve --https=8445` or another free HTTPS port on the tailnet only. Do not enable Funnel, public DNS, or a reverse proxy that faces the internet.
+- Live mode requires an allowlisted Tailscale login. Demo mode may stay open on loopback only.
 - Do not install a launch agent unless the owner asks for that as a separate step.
 
 ## Who may call

@@ -9,6 +9,8 @@ Check the risk that changed. A green unit test is one piece of evidence.
 - Confirm model labels are MoE, Dense, or Unknown, including a name the heuristics cannot classify.
 - Confirm markdown such as a script tag or a `javascript:` link cannot run.
 - Confirm demo mode labels sample data on every main view.
+- Confirm the chat provider and model stay selected across a refresh.
+- Confirm Stop ends the upstream stream, and that a model load names that model in the confirmation.
 
 ## Visual and motion
 

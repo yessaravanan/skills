@@ -19,3 +19,9 @@ test("safe links and emphasis survive", () => {
   assert.match(html, /href="https:\/\/example.com\/"/);
   assert.match(html, /<strong>bold<\/strong>/);
 });
+
+test("quotes in link text cannot break attributes", () => {
+  const html = renderMarkdown('[x" onclick="alert(1)](https://example.com)');
+  assert.equal(html.includes('" onclick'), false);
+  assert.match(html, /href="https:\/\/example.com\/"/);
+});

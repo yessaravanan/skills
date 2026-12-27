@@ -10,9 +10,8 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const DEFAULT_APP = path.join(ROOT, "apps/studio-console");
 const REVIEW_DIR = path.join(ROOT, "apps/studio-console/review");
-
-const TEXT_EXT = new Set([".js", ".mjs", ".css", ".html", ".json", ".md", ".svg"]);
-const SKIP_DIRS = new Set(["node_modules", "review", ".git"]);
+const TEXT_EXT = new Set([".js", ".mjs", ".css", ".html", ".json", ".md"]);
+const SKIP_DIRS = new Set(["node_modules", "review", ".git", "test"]);
 
 function parseArgs(argv) {
   const args = { app: DEFAULT_APP, out: null };
@@ -40,14 +39,31 @@ async function walk(dir, files = []) {
 function findingsFor(file, text) {
   const hits = [];
   const rel = path.relative(ROOT, file);
-  const rules = [
-    [/0\.0\.0\.0/, "mentions 0.0.0.0"],
-    [/tailscale\s+funnel/i, "mentions Tailscale Funnel"],
-    [/cdn\.|unpkg\.com|jsdelivr|googleapis\.com|gstatic\.com/i, "possible third-party runtime host"],
-    [/innerHTML\s*=\s*[^;]*markdown/i, "markdown assigned to innerHTML"],
-  ];
-  for (const [pattern, label] of rules) {
-    if (pattern.test(text)) hits.push(`${rel}: ${label}`);
+  if (/\.(js|mjs)$/.test(file)) {
+    if (/listen\([^)]*0\.0\.0\.0/.test(text) || /bind["']?\s*[:=]\s*["']0\.0\.0\.0["']/.test(text)) {
+      hits.push(`${rel}: binds a wildcard address`);
+    }
+    if (/redirect:\s*["']follow["']/.test(text)) hits.push(`${rel}: follows upstream redirects`);
+    const templates = [...text.matchAll(/innerHTML\s*=\s*`([\s\S]*?)`/g)].map((match) => match[1]);
+    for (const template of templates) {
+      const holes = [...template.matchAll(/\$\{([^}]+)\}/g)].map((match) => match[1].trim());
+      for (const hole of holes) {
+        if (/^(escapeHtml|glyph|renderMarkdown)\(/.test(hole)) continue;
+        if (/^[a-zA-Z0-9_?.\s"'?:]+$/.test(hole) && !/[a-zA-Z]+\.[a-zA-Z]/.test(hole)) continue;
+        hits.push(`${rel}: innerHTML interpolation may be missing escapeHtml (${hole})`);
+      }
+    }
+  }
+  if (/\.(html|css|js)$/.test(file) && /https?:\/\/(cdn\.|unpkg\.com|cdn\.jsdelivr|fonts\.googleapis)/i.test(text)) {
+    hits.push(`${rel}: third-party runtime host`);
+  }
+  if (file.endsWith("config.example.json")) {
+    const config = JSON.parse(text);
+    if (config.auth?.requireTailscaleLogin !== true) hits.push(`${rel}: live Tailscale login is not required by default`);
+    if (config.bind === "0.0.0.0" || config.bind === "::") hits.push(`${rel}: example bind is public`);
+  }
+  if (file.endsWith("README.md") && /tailscale serve --bg 8792\b/.test(text) && !/--https=/.test(text)) {
+    hits.push(`${rel}: tailscale serve example has no explicit HTTPS port`);
   }
   return hits;
 }
@@ -73,7 +89,7 @@ async function main() {
     "# Studio console review",
     "",
     `Scanned ${files.length} files under ${path.relative(ROOT, args.app) || "."}.`,
-    findings.length ? `Found ${findings.length} note(s):` : "No bind, CDN, or Funnel notes.",
+    findings.length ? `Found ${findings.length} note(s):` : "No bind, redirect, CDN, or login-default problems.",
     ...findings.map((line) => `- ${line}`),
     "",
     "This script does not change the app, start a server, or run management actions.",

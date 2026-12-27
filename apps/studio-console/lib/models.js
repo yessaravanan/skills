@@ -1,3 +1,12 @@
+export const DEFAULT_ARCH_MAP = {
+  "gpt-oss-20b": "moe",
+  "gemma-4-26b-a4b": "moe",
+  "nemotron-labs-cascade-3-30b-a3b": "moe",
+  "gemma-4-e2b": "dense",
+  "gemma-4-e4b": "dense",
+  "qwen3.5-9b": "dense",
+};
+
 const MOE_PATTERNS = [
   /gpt-oss/i,
   /\bA\d+B\b/i,
@@ -6,17 +15,14 @@ const MOE_PATTERNS = [
   /deepseek-v[23]/i,
   /qwen[\w.-]*moe/i,
   /llama-?4/i,
-  /scout|maverick/i,
 ];
 
 const DENSE_PATTERNS = [
-  /llama-?3/i,
-  /llama-?2/i,
-  /mistral(?!.*mixtral)/i,
-  /gemma/i,
-  /\bphi-?\d/i,
-  /qwen2(\.5)?(?!.*moe)/i,
-  /command-r/i,
+  /llama-?3(?:\.\d+)?-\d+b/i,
+  /llama-?2-\d+b/i,
+  /qwen2\.5-\d+b(?!.*moe)/i,
+  /qwen3\.5-9b/i,
+  /gemma-4-e[24]b/i,
 ];
 
 export function normalizeArch(value) {
@@ -27,13 +33,22 @@ export function normalizeArch(value) {
   return null;
 }
 
+function lookupMap(archMap, key) {
+  if (!key) return null;
+  return normalizeArch(archMap[key] || archMap[String(key).toLowerCase()]);
+}
+
 export function labelArchitecture(model, archMap = {}) {
+  const merged = { ...DEFAULT_ARCH_MAP, ...archMap };
   const keys = [model?.id, model?.identifier, model?.model, model?.name]
     .filter(Boolean)
     .map((item) => String(item));
   for (const key of keys) {
-    const mapped = normalizeArch(archMap[key] || archMap[key.toLowerCase()]);
+    const mapped = lookupMap(merged, key);
     if (mapped) return mapped;
+    const stem = key.split("/").pop();
+    const stemMapped = lookupMap(merged, stem);
+    if (stemMapped) return stemMapped;
   }
   const haystack = keys.join(" ");
   if (MOE_PATTERNS.some((pattern) => pattern.test(haystack))) return "moe";
@@ -47,17 +62,18 @@ export function architectureLabel(arch) {
   return "Unknown";
 }
 
-export function decorateModel(raw, source, archMap) {
+export function decorateModel(raw, source, archMap, { listedAsLoaded = false } = {}) {
   const id = String(raw.id || raw.identifier || raw.model || raw.name || "unknown");
   const name = String(raw.model || raw.name || raw.id || id);
-  const state = raw.state || raw.status || (raw.loaded ? "loaded" : "not-loaded");
+  const explicit = raw.state || raw.status;
+  const loaded = explicit ? explicit === "loaded" : Boolean(raw.loaded) || listedAsLoaded;
   const decorated = {
     id,
     name,
     source,
     type: raw.type || raw.arch || null,
     quantization: raw.quantization || raw.quant || null,
-    state: state === "loaded" ? "loaded" : "not-loaded",
+    state: loaded ? "loaded" : "not-loaded",
     maxContext: raw.max_context_length || raw.maxContext || null,
     sizeGb: raw.size_gb ?? raw.sizeGb ?? null,
   };

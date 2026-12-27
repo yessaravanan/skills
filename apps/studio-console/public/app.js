@@ -5,12 +5,17 @@ const state = {
   stats: null,
   history: [],
   models: [],
+  omniModels: [],
   services: [],
   actions: [],
   view: "health",
   chat: [],
   abort: null,
   series: { cpu: true, gpu: true },
+  chatProvider: "",
+  chatModel: "",
+  chartIndex: { compute: 0, memory: 0 },
+  sourceCard: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -24,6 +29,12 @@ function themePref() {
 function applyTheme(theme) {
   if (theme) document.documentElement.dataset.theme = theme;
   else delete document.documentElement.dataset.theme;
+}
+
+function round(value, digits = 1) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return "—";
+  return number.toFixed(digits).replace(/\.0$/, "");
 }
 
 async function api(path, options = {}) {
@@ -54,8 +65,13 @@ function setView(view) {
   });
 }
 
-function metric(label, value, detail) {
-  return `<button type="button" class="metric"><span>${label}</span><strong>${value}</strong><small>${detail}</small></button>`;
+function glyph(seed, label) {
+  const tone = Math.abs([...String(seed)].reduce((sum, ch) => sum + ch.charCodeAt(0), 0)) % 5;
+  return `<div class="glyph tone-${tone}">${escapeHtml(label.slice(0, 2).toUpperCase())}</div>`;
+}
+
+function metric(id, label, value, detail) {
+  return `<button type="button" class="metric" data-metric="${escapeHtml(id)}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(detail)}</small></button>`;
 }
 
 function fmtBps(n) {
@@ -65,47 +81,61 @@ function fmtBps(n) {
   return `${Math.round(n)} B/s`;
 }
 
+function sampleTime(ts) {
+  const date = new Date(ts);
+  return Number.isNaN(date.getTime()) ? "unknown time" : date.toLocaleTimeString();
+}
+
 function renderHealth() {
   const s = state.stats;
   if (!s) return;
-  $("health-age").textContent = `${s.demo ? "Sample data · " : ""}${new Date(s.ts).toLocaleTimeString()}`;
+  $("health-age").textContent = `${s.demo ? "Sample data · " : ""}${sampleTime(s.ts)}`;
   $("metric-grid").innerHTML = [
-    metric("CPU", `${s.cpu?.busy ?? "—"}%`, `${s.cpu?.ncpu ?? "—"} cores`),
-    metric("GPU", s.gpu?.util == null ? "Unknown" : `${s.gpu.util}%`, s.gpu?.in_use_mb == null ? "No GPU sample" : `${s.gpu.in_use_mb} MB in use`),
-    metric("Memory", `${s.mem?.used_pct ?? "—"}%`, `${s.mem?.used_gb ?? "—"} / ${s.mem?.total_gb ?? "—"} GB · ${s.mem?.pressure ?? "unknown"}`),
-    metric("Swap", `${s.mem?.swap?.used_mb ?? "—"} MB`, `${s.mem?.swap?.free_mb ?? "—"} MB free`),
-    metric("Network in", fmtBps(s.net?.in_bps), "receive"),
-    metric("Network out", fmtBps(s.net?.out_bps), "send"),
-    metric("Thermal", s.thermal?.state ?? "unknown", s.thermal?.detail ?? ""),
-    metric("Uptime", `${Math.round((s.uptime_s || 0) / 3600)} h`, new Date(s.ts).toLocaleString()),
+    metric("cpu", "CPU", `${round(s.cpu?.busy)}%`, `${s.cpu?.ncpu ?? "—"} cores`),
+    metric("gpu", "GPU", s.gpu?.util == null ? "Unknown" : `${round(s.gpu.util)}%`, s.gpu?.in_use_mb == null ? "No GPU sample" : `${round(s.gpu.in_use_mb, 0)} MB in use`),
+    metric("mem", "Memory", `${round(s.mem?.used_pct)}%`, `${round(s.mem?.used_gb)} / ${round(s.mem?.total_gb)} GB · ${s.mem?.pressure ?? "unknown"}`),
+    metric("swap", "Swap", `${round(s.mem?.swap?.used_mb, 0)} MB`, `${round(s.mem?.swap?.free_mb, 0)} MB free`),
+    metric("net-in", "Network in", fmtBps(s.net?.in_bps), "receive"),
+    metric("net-out", "Network out", fmtBps(s.net?.out_bps), "send"),
+    metric("thermal", "Thermal", s.thermal?.state ?? "unknown", s.thermal?.detail ?? ""),
+    metric("uptime", "Uptime", `${Math.round((s.uptime_s || 0) / 3600)} h`, new Date(s.ts).toLocaleString()),
   ].join("");
 
   $("disk-list").innerHTML = (s.disk || []).map((disk) => `
-    <button type="button" class="row" data-disk="${disk.mount}">
-      <span>${escapeHtml(disk.name)}<br><small>${disk.internal ? "Internal" : "External"} · ${escapeHtml(disk.mount)}</small></span>
-      <strong>${disk.used_pct}% · ${disk.free_gb} GB free</strong>
+    <button type="button" class="row" data-disk="${escapeHtml(disk.mount)}">
+      <span>${escapeHtml(disk.name)}<br><small>${escapeHtml(disk.internal ? "Internal" : "External")} · ${escapeHtml(disk.mount)}</small></span>
+      <strong>${escapeHtml(round(disk.used_pct))}% · ${escapeHtml(round(disk.free_gb))} GB free</strong>
     </button>
   `).join("") || `<p class="muted">No disks reported.</p>`;
 
   const loaded = state.models.filter((model) => model.state === "loaded");
   $("loaded-list").innerHTML = loaded.map((model) => `
-    <button type="button" class="row" data-model="${model.id}">
+    <button type="button" class="row" data-model="${escapeHtml(model.id)}">
       <span>${escapeHtml(model.name)}</span>
-      <span class="badge ${model.architecture}">${model.architectureLabel}</span>
+      <span class="badge ${escapeHtml(model.architecture)}">${escapeHtml(model.architectureLabel)}</span>
     </button>
   `).join("") || `<p class="muted">No loaded models.</p>`;
 
-  drawChart($("chart-compute"), [
-    state.series.cpu ? { key: "cpu", color: "#1f7a72" } : null,
-    state.series.gpu ? { key: "gpu", color: "#c9842a" } : null,
-  ].filter(Boolean), $("chart-compute-readout"));
-  drawChart($("chart-memory"), [
-    { key: "mem_pct", color: "#3d6f8f" },
-    { key: "swap_mb", color: "#9a5b12", scale: 0.05 },
-  ], $("chart-memory-readout"));
+  drawChart($("chart-compute"), "compute", [
+    state.series.cpu ? { key: "cpu", color: "#1f7a72", max: 100 } : null,
+    state.series.gpu ? { key: "gpu", color: "#c9842a", max: 100 } : null,
+  ].filter(Boolean), $("chart-compute-readout"), formatCompute);
+  const swapMax = Math.max(1024, ...state.history.map((row) => Number(row.swap_mb) || 0), Number(s.mem?.swap?.total_mb) || 0);
+  drawChart($("chart-memory"), "memory", [
+    { key: "mem_pct", color: "#3d6f8f", max: 100 },
+    { key: "swap_mb", color: "#9a5b12", max: swapMax },
+  ], $("chart-memory-readout"), formatMemory);
 }
 
-function drawChart(canvas, series, readout) {
+function formatCompute(row) {
+  return `${row.iso || ""} · CPU ${round(row.cpu)}% · GPU ${round(row.gpu)}%`;
+}
+
+function formatMemory(row) {
+  return `${row.iso || ""} · memory ${round(row.mem_pct)}% · swap ${round(row.swap_mb, 0)} MB`;
+}
+
+function drawChart(canvas, name, series, readout, format) {
   const ctx = canvas.getContext("2d");
   const width = canvas.clientWidth || 640;
   const height = canvas.clientHeight || 220;
@@ -114,96 +144,163 @@ function drawChart(canvas, series, readout) {
   ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   ctx.clearRect(0, 0, width, height);
   const rows = state.history;
+  const ink = getComputedStyle(document.body).color;
   if (!rows.length) {
-    ctx.fillStyle = getComputedStyle(document.body).color;
+    ctx.fillStyle = ink;
     ctx.fillText("No history yet", 16, 28);
     return;
   }
-  const pad = 16;
+  const pad = { l: 36, r: 12, t: 12, b: 24 };
+  ctx.strokeStyle = "rgba(127,127,127,.35)";
+  ctx.fillStyle = ink;
+  ctx.font = "11px sans-serif";
+  for (let i = 0; i <= 2; i += 1) {
+    const y = pad.t + ((height - pad.t - pad.b) * i) / 2;
+    ctx.beginPath();
+    ctx.moveTo(pad.l, y);
+    ctx.lineTo(width - pad.r, y);
+    ctx.stroke();
+  }
+  ctx.fillText("100", 6, pad.t + 8);
+  ctx.fillText("0", 16, height - pad.b);
   series.forEach((item) => {
     ctx.beginPath();
     ctx.strokeStyle = item.color;
     ctx.lineWidth = 2;
     rows.forEach((row, index) => {
-      const x = pad + (index / Math.max(1, rows.length - 1)) * (width - pad * 2);
-      const raw = Number(row[item.key] ?? 0) * (item.scale || 1);
-      const y = height - pad - (Math.max(0, Math.min(100, raw)) / 100) * (height - pad * 2);
+      const x = pad.l + (index / Math.max(1, rows.length - 1)) * (width - pad.l - pad.r);
+      const raw = Number(row[item.key] ?? 0);
+      const ratio = Math.max(0, Math.min(1, raw / item.max));
+      const y = height - pad.b - ratio * (height - pad.t - pad.b);
       if (index === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     });
     ctx.stroke();
   });
+  const index = Math.max(0, Math.min(rows.length - 1, state.chartIndex[name] ?? rows.length - 1));
+  const cursorX = pad.l + (index / Math.max(1, rows.length - 1)) * (width - pad.l - pad.r);
+  ctx.strokeStyle = ink;
+  ctx.beginPath();
+  ctx.moveTo(cursorX, pad.t);
+  ctx.lineTo(cursorX, height - pad.b);
+  ctx.stroke();
 
-  const pointAt = (clientX) => {
-    const rect = canvas.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    return rows[Math.round(ratio * (rows.length - 1))];
+  const show = (next) => {
+    state.chartIndex[name] = next;
+    readout.textContent = format(rows[next]);
+    drawChart(canvas, name, series, readout, format);
   };
   canvas.onpointermove = (event) => {
-    const row = pointAt(event.clientX);
-    if (!row) return;
-    readout.textContent = `${row.iso || ""} · CPU ${row.cpu ?? "—"}% · GPU ${row.gpu ?? "—"}% · memory ${row.mem_pct ?? "—"}%`;
+    const rect = canvas.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const next = Math.round(ratio * (rows.length - 1));
+    state.chartIndex[name] = next;
+    readout.textContent = format(rows[next]);
   };
   canvas.onkeydown = (event) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    const row = rows[event.key === "ArrowLeft" ? 0 : rows.length - 1];
-    readout.textContent = `${row.iso || ""} · CPU ${row.cpu ?? "—"}% · GPU ${row.gpu ?? "—"}% · memory ${row.mem_pct ?? "—"}%`;
+    event.preventDefault();
+    const delta = event.key === "ArrowLeft" ? -1 : 1;
+    show(Math.max(0, Math.min(rows.length - 1, index + delta)));
   };
 }
 
 function renderModels() {
   $("model-grid").innerHTML = state.models.map((model) => `
-    <button type="button" class="card" data-model="${model.id}">
+    <button type="button" class="card" data-model="${escapeHtml(model.id)}">
+      ${glyph(model.id, model.architectureLabel)}
       <h3>${escapeHtml(model.name)}</h3>
       <small>${escapeHtml(model.source)} · ${escapeHtml(model.state)}</small>
-      <div><span class="badge ${model.architecture}">${model.architectureLabel}</span></div>
+      <div><span class="badge ${escapeHtml(model.architecture)}">${escapeHtml(model.architectureLabel)}</span></div>
     </button>
   `).join("") || `<p class="muted">No models reachable.</p>`;
 }
 
 function renderServices() {
   $("service-grid").innerHTML = state.services.map((service) => `
-    <button type="button" class="card" data-service="${service.id}">
+    <button type="button" class="card" data-service="${escapeHtml(service.id)}">
+      ${glyph(service.id, service.name)}
       <h3>${escapeHtml(service.name)}</h3>
-      <small>${service.localOnly ? "Local only" : "Tailnet or loopback"}</small>
-      <div><span class="badge ${service.status}">${service.status}</span></div>
+      <small>${escapeHtml(service.localOnly ? "Local only" : service.studioOnly && !service.openUrl ? "Studio-only link" : "Tailnet or loopback")}</small>
+      <div><span class="badge ${escapeHtml(service.status)}">${escapeHtml(service.status)}</span></div>
     </button>
   `).join("");
   $("action-note").textContent = state.session?.actionsEnabled
-    ? "Actions are enabled. Each one still needs confirmation."
+    ? "Restart actions are enabled. Load and unload live on each LM Studio model."
     : "Actions stay off until local config enables them.";
   $("action-list").innerHTML = state.actions.map((action) => `
-    <button type="button" class="row" data-action="${action.id}" ${action.enabled ? "" : "disabled"}>
-      <span>${action.title}</span>
-      <small>${action.enabled ? "Ready" : "Disabled"}</small>
+    <button type="button" class="row" data-action="${escapeHtml(action.id)}" ${action.enabled ? "" : "disabled"}>
+      <span>${escapeHtml(action.title)}</span>
+      <small>${escapeHtml(action.enabled ? "Ready" : "Disabled")}</small>
     </button>
   `).join("");
 }
 
+function currentModels() {
+  const provider = $("chat-provider").value;
+  if (provider === "omniroute") return state.omniModels;
+  return state.models.filter((model) => model.source === provider);
+}
+
 function fillChatSelectors() {
   const providers = state.session?.providers || [];
-  $("chat-provider").innerHTML = providers.map((item) => `<option value="${item.id}">${item.name}</option>`).join("");
-  const provider = $("chat-provider").value;
-  const models = state.models.filter((model) => model.source === provider || (provider === "lmstudio" && model.source === "lmstudio"));
-  $("chat-model").innerHTML = (models.length ? models : state.models).map((model) => (
-    `<option value="${model.id}">${model.name} · ${model.architectureLabel}</option>`
-  )).join("");
-  const current = providers.find((item) => item.id === provider);
+  const providerSelect = $("chat-provider");
+  const modelSelect = $("chat-model");
+  const keepProvider = state.chatProvider || providerSelect.value;
+  const keepModel = state.chatModel || modelSelect.value;
+  providerSelect.innerHTML = providers.map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}</option>`).join("");
+  if ([...providerSelect.options].some((option) => option.value === keepProvider)) providerSelect.value = keepProvider;
+  state.chatProvider = providerSelect.value;
+  const models = currentModels();
+  modelSelect.innerHTML = models.map((model) => (
+    `<option value="${escapeHtml(model.id)}">${escapeHtml(model.name)} · ${escapeHtml(model.architectureLabel)}</option>`
+  )).join("") || `<option value="">No models for this provider</option>`;
+  if ([...modelSelect.options].some((option) => option.value === keepModel)) modelSelect.value = keepModel;
+  state.chatModel = modelSelect.value;
+  const current = providers.find((item) => item.id === providerSelect.value);
   $("omni-key-wrap").hidden = !current?.needsBrowserKey;
 }
 
 function renderTranscript() {
   $("transcript").innerHTML = state.chat.map((msg) => `
-    <div class="msg ${msg.role}">
-      <div class="bubble">${msg.role === "assistant" ? renderMarkdown(msg.content) : renderMarkdown(msg.content)}</div>
+    <div class="msg ${escapeHtml(msg.role)}">
+      <div class="bubble">${msg.thinking ? `<div class="think">${renderMarkdown(msg.thinking)}</div>` : ""}${renderMarkdown(msg.content)}</div>
     </div>
   `).join("") || `<p class="muted">Start a chat with a local model.</p>`;
   $("transcript").scrollTop = $("transcript").scrollHeight;
 }
 
-function openDetail(html) {
+function openDetail(html, source) {
+  state.sourceCard = source || null;
   $("detail-body").innerHTML = html;
-  $("detail").showModal();
+  const dialog = $("detail");
+  dialog.classList.toggle("expanding", !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  dialog.showModal();
+}
+
+function closeDetail() {
+  $("detail").close();
+  state.sourceCard?.focus?.();
+}
+
+function metricDetail(id) {
+  const s = state.stats;
+  if (!s) return;
+  if (id === "cpu") {
+    const cores = (s.cpu?.cores || []).map((value, index) => `<li>Core ${escapeHtml(index + 1)}: ${escapeHtml(round(value))}%</li>`).join("");
+    openDetail(`<h2>CPU</h2><p>${escapeHtml(round(s.cpu?.busy))}% busy across ${escapeHtml(s.cpu?.ncpu)} cores.</p><ul>${cores}</ul>`);
+    return;
+  }
+  if (id === "mem" || id === "swap") {
+    openDetail(`<h2>Memory</h2><p>Used ${escapeHtml(round(s.mem?.used_gb))} GB of ${escapeHtml(round(s.mem?.total_gb))} GB.</p><p>App ${escapeHtml(round(s.mem?.app_gb))} · wired ${escapeHtml(round(s.mem?.wired_gb))} · compressed ${escapeHtml(round(s.mem?.compressed_gb))} · cached ${escapeHtml(round(s.mem?.cached_gb))}</p><p>Swap ${escapeHtml(round(s.mem?.swap?.used_mb, 0))} MB used.</p>`);
+    return;
+  }
+  if (id === "gpu") {
+    openDetail(`<h2>GPU</h2><p>Utilisation ${escapeHtml(s.gpu?.util == null ? "Unknown" : `${round(s.gpu.util)}%`)}</p><p>${escapeHtml(round(s.gpu?.in_use_mb, 0))} MB in use, ${escapeHtml(round(s.gpu?.alloc_mb, 0))} MB allocated.</p>`);
+    return;
+  }
+  const procs = (s.procs?.by_cpu || []).map((proc) => `<li>${escapeHtml(proc.name)} · ${escapeHtml(round(proc.cpu))}% CPU · ${escapeHtml(round(proc.mem_mb, 0))} MB</li>`).join("");
+  openDetail(`<h2>${escapeHtml(id)}</h2><p>Top processes</p><ul>${procs || "<li>No process sample</li>"}</ul>`);
 }
 
 async function refresh() {
@@ -226,12 +323,21 @@ async function refresh() {
   fillChatSelectors();
 }
 
+function parseSseChunk(part) {
+  const data = part
+    .split("\n")
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => line.slice(5).trim())
+    .join("\n");
+  return data;
+}
+
 async function sendChat(event) {
   event.preventDefault();
   const text = $("chat-input").value.trim();
   if (!text) return;
   state.chat.push({ role: "user", content: text });
-  const assistant = { role: "assistant", content: "" };
+  const assistant = { role: "assistant", content: "", thinking: "" };
   state.chat.push(assistant);
   $("chat-input").value = "";
   renderTranscript();
@@ -254,6 +360,10 @@ async function sendChat(event) {
       }),
       signal: state.abort.signal,
     });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({ error: "Chat failed" }));
+      throw new Error(body.error || "Chat failed");
+    }
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
@@ -264,21 +374,26 @@ async function sendChat(event) {
       const parts = buffer.split("\n\n");
       buffer = parts.pop();
       for (const part of parts) {
-        const line = part.replace(/^data:\s*/, "");
-        if (!line || line === "[DONE]") continue;
+        const data = parseSseChunk(part);
+        if (!data || data === "[DONE]") continue;
         try {
-          const json = JSON.parse(line);
+          const json = JSON.parse(data);
           if (json.error) assistant.content += `\n${json.error}`;
-          const delta = json.choices?.[0]?.delta?.content;
-          if (delta) assistant.content += delta;
+          const delta = json.choices?.[0]?.delta || {};
+          if (delta.reasoning_content || delta.reasoning) assistant.thinking += delta.reasoning_content || delta.reasoning;
+          if (delta.content) assistant.content += delta.content;
         } catch {
-          assistant.content += line;
+          assistant.content += data;
         }
         renderTranscript();
       }
     }
   } catch (error) {
-    if (error.name !== "AbortError") assistant.content += `\n${error.message}`;
+    if (error.name === "AbortError") {
+      if (!assistant.content && !assistant.thinking) assistant.content = "Stopped.";
+    } else {
+      assistant.content += `\n${error.message}`;
+    }
   } finally {
     $("stop-chat").disabled = true;
     state.abort = null;
@@ -286,20 +401,48 @@ async function sendChat(event) {
   }
 }
 
-async function confirmAction(actionId) {
-  $("confirm-copy").textContent = `Run ${actionId}? This can interrupt a local service.`;
+async function confirmAction(actionId, copy, extra = {}) {
+  $("confirm-copy").textContent = copy;
   const dialog = $("confirm");
   dialog.showModal();
   const result = await new Promise((resolve) => {
     dialog.addEventListener("close", () => resolve(dialog.returnValue), { once: true });
   });
   if (result !== "ok") return;
-  const modelId = $("chat-model").value;
-  await api("/api/actions", {
-    method: "POST",
-    body: JSON.stringify({ actionId, confirm: true, modelId }),
-  });
-  await refresh();
+  $("action-error").hidden = true;
+  try {
+    await api("/api/actions", {
+      method: "POST",
+      body: JSON.stringify({ actionId, confirm: true, ...extra }),
+    });
+    await refresh();
+  } catch (error) {
+    $("action-error").hidden = false;
+    $("action-error").textContent = error.message;
+    openDetail(`<h2>Action failed</h2><p>${escapeHtml(error.message)}</p>`);
+  }
+}
+
+async function loadOmniModels() {
+  const key = $("omni-key").value;
+  if (!key) {
+    state.omniModels = [];
+    fillChatSelectors();
+    return;
+  }
+  try {
+    const result = await api("/api/provider-models", {
+      method: "POST",
+      headers: { "X-OmniRoute-Key": key },
+      body: JSON.stringify({ provider: "omniroute" }),
+    });
+    state.omniModels = (result.models || []).filter((model) => model.source === "omniroute");
+  } catch (error) {
+    state.omniModels = [];
+    $("action-error").hidden = false;
+    $("action-error").textContent = error.message;
+  }
+  fillChatSelectors();
 }
 
 function bind() {
@@ -319,24 +462,46 @@ function bind() {
       renderHealth();
     });
   });
+  $("detail-close").addEventListener("click", closeDetail);
+  $("detail").addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closeDetail();
+  });
   document.body.addEventListener("click", (event) => {
+    const metricBtn = event.target.closest("[data-metric]");
+    if (metricBtn) metricDetail(metricBtn.dataset.metric);
+    const diskBtn = event.target.closest("[data-disk]");
+    if (diskBtn) {
+      const disk = state.stats?.disk?.find((item) => item.mount === diskBtn.dataset.disk);
+      if (disk) {
+        openDetail(`<h2>${escapeHtml(disk.name)}</h2><p>${escapeHtml(disk.mount)}</p><p>${escapeHtml(round(disk.used_gb))} GB used of ${escapeHtml(round(disk.total_gb))} GB · ${escapeHtml(round(disk.free_gb))} GB free</p>`, diskBtn);
+      }
+    }
     const modelBtn = event.target.closest("[data-model]");
     if (modelBtn) {
       const model = state.models.find((item) => item.id === modelBtn.dataset.model);
       if (model) {
-        openDetail(`<h2>${escapeHtml(model.name)}</h2><p>${escapeHtml(model.source)} · ${escapeHtml(model.state)}</p><p><span class="badge ${escapeHtml(model.architecture)}">${escapeHtml(model.architectureLabel)}</span></p><p>Context ${escapeHtml(model.maxContext ?? "unknown")} · ${escapeHtml(model.quantization || "quantization unknown")}</p>`);
+        const actions = model.source === "lmstudio" && state.session?.actionsEnabled
+          ? `<p><button type="button" class="primary" data-model-action="${escapeHtml(model.state === "loaded" ? "lmstudio:unload" : "lmstudio:load")}" data-model-id="${escapeHtml(model.id)}">${escapeHtml(model.state === "loaded" ? "Unload" : "Load")} ${escapeHtml(model.name)}</button></p>`
+          : "";
+        openDetail(`<h2>${escapeHtml(model.name)}</h2><p>${escapeHtml(model.source)} · ${escapeHtml(model.state)}</p><p><span class="badge ${escapeHtml(model.architecture)}">${escapeHtml(model.architectureLabel)}</span></p><p>Context ${escapeHtml(model.maxContext ?? "unknown")} · ${escapeHtml(model.quantization || "quantization unknown")}</p>${actions}`, modelBtn);
       }
+    }
+    const modelAction = event.target.closest("[data-model-action]");
+    if (modelAction) {
+      const model = state.models.find((item) => item.id === modelAction.dataset.modelId);
+      confirmAction(modelAction.dataset.modelAction, `${modelAction.dataset.modelAction.endsWith("unload") ? "Unload" : "Load"} ${model?.name || "this model"}?`, { modelId: modelAction.dataset.modelId });
     }
     const serviceBtn = event.target.closest("[data-service]");
     if (serviceBtn) {
       const service = state.services.find((item) => item.id === serviceBtn.dataset.service);
       if (service) {
         const open = service.openUrl && /^https?:\/\//.test(service.openUrl) ? `<p><a href="${escapeHtml(service.openUrl)}">Open</a></p>` : "";
-        openDetail(`<h2>${escapeHtml(service.name)}</h2><p>${escapeHtml(service.status)}</p><p>${escapeHtml(service.note || "")}</p>${open}`);
+        openDetail(`<h2>${escapeHtml(service.name)}</h2><p>${escapeHtml(service.status)}</p><p>${escapeHtml(service.note || "")}</p>${open}`, serviceBtn);
       }
     }
     const actionBtn = event.target.closest("[data-action]");
-    if (actionBtn && !actionBtn.disabled) confirmAction(actionBtn.dataset.action);
+    if (actionBtn && !actionBtn.disabled) confirmAction(actionBtn.dataset.action, `Run ${actionBtn.textContent.trim()}?`);
   });
   $("chat-form").addEventListener("submit", sendChat);
   $("stop-chat").addEventListener("click", () => state.abort?.abort());
@@ -345,7 +510,16 @@ function bind() {
     state.chat = [];
     renderTranscript();
   });
-  $("chat-provider").addEventListener("change", fillChatSelectors);
+  $("chat-provider").addEventListener("change", () => {
+    state.chatProvider = $("chat-provider").value;
+    state.chatModel = "";
+    fillChatSelectors();
+    if (state.chatProvider === "omniroute") loadOmniModels();
+  });
+  $("chat-model").addEventListener("change", () => {
+    state.chatModel = $("chat-model").value;
+  });
+  $("omni-key").addEventListener("change", loadOmniModels);
 }
 
 async function boot() {

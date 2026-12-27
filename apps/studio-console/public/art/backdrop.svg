@@ -1,17 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#d7efe8"/>
-      <stop offset=".45" stop-color="#c5d7ef"/>
-      <stop offset="1" stop-color="#f3e2c8"/>
+      <stop stop-color="#f3d7a1"/>
+      <stop offset=".28" stop-color="#e7b7c8"/>
+      <stop offset=".58" stop-color="#8eb7d8"/>
+      <stop offset="1" stop-color="#1f4f63"/>
     </linearGradient>
-    <radialGradient id="glow" cx=".2" cy=".15" r=".7">
-      <stop stop-color="#ffffff" stop-opacity=".7"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    <radialGradient id="sun" cx=".78" cy=".18" r=".34">
+      <stop stop-color="#fff4cf" stop-opacity=".95"/>
+      <stop offset="1" stop-color="#fff4cf" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="pool" cx=".18" cy=".78" r=".42">
+      <stop stop-color="#7fe0c8" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#7fe0c8" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <rect width="1440" height="900" fill="url(#sky)"/>
-  <circle cx="220" cy="120" r="260" fill="url(#glow)"/>
-  <path d="M0 620 C 240 540, 420 700, 720 640 C 980 590, 1180 700, 1440 620 L 1440 900 L 0 900 Z" fill="#7aa7a0" opacity=".28"/>
-  <path d="M0 700 C 280 640, 520 760, 820 710 C 1080 670, 1240 760, 1440 720 L 1440 900 L 0 900 Z" fill="#3d6f8f" opacity=".18"/>
+  <circle cx="1120" cy="150" r="280" fill="url(#sun)"/>
+  <circle cx="240" cy="720" r="320" fill="url(#pool)"/>
+  <path d="M0 430 C 220 360, 380 520, 640 470 C 900 420, 1080 540, 1440 450 L 1440 900 L 0 900 Z" fill="#24586a" opacity=".28"/>
+  <path d="M0 560 C 260 500, 500 640, 780 590 C 1040 545, 1220 650, 1440 600 L 1440 900 L 0 900 Z" fill="#163844" opacity=".34"/>
+  <path d="M0 700 C 300 650, 560 760, 860 710 C 1120 668, 1280 760, 1440 730 L 1440 900 L 0 900 Z" fill="#0f2830" opacity=".28"/>
+  <g fill="none" stroke="#fff8ea" stroke-opacity=".18" stroke-width="2">
+    <path d="M80 120 C 180 80, 260 160, 360 120"/>
+    <path d="M980 260 C 1080 220, 1180 300, 1300 250"/>
+  </g>
 </svg>

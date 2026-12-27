@@ -13,6 +13,7 @@ import {
   newCsrfToken,
   originAllowed,
   readCsrfCookie,
+  viewerIsLoopback,
 } from "./lib/security.js";
 import { collectHistory, collectStats, startSampler } from "./lib/metrics.js";
 import { listModels, probeServices } from "./lib/inventory.js";
@@ -120,8 +121,22 @@ export function createServer(config) {
         send(res, 200, { models: await listModels(config) });
         return;
       }
+      if (req.method === "POST" && url.pathname === "/api/provider-models") {
+        const body = await readBody(req);
+        if (String(body.provider || "") !== "omniroute") {
+          send(res, 400, { error: "Only OmniRoute model listing uses this route" });
+          return;
+        }
+        const key = String(req.headers["x-omniroute-key"] || "");
+        if (!key) {
+          send(res, 400, { error: "OmniRoute key required in this browser tab" });
+          return;
+        }
+        send(res, 200, { models: await listModels(config, { omnirouteKey: key }) });
+        return;
+      }
       if (req.method === "GET" && url.pathname === "/api/services") {
-        send(res, 200, { services: await probeServices(config) });
+        send(res, 200, { services: await probeServices(config, { viewerLoopback: viewerIsLoopback(req) }) });
         return;
       }
       if (req.method === "GET" && url.pathname === "/api/actions") {

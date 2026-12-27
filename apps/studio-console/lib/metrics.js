@@ -2,14 +2,21 @@ import os from "node:os";
 import { runCommand } from "./exec.js";
 import { fetchJson } from "./http.js";
 import { demoHistory, demoStats } from "./demo.js";
+import { coreBusyDelta, memoryUsedBytes, parseDf, parseNetstat, parseVmStat, pickDisks, pressureLabel } from "./parse.js";
+import { normalizeHistoryRow, normalizeStats } from "./units.js";
 
 const history = [];
 const HISTORY_LIMIT = 180;
+const VIEW_WINDOW_MS = 15000;
 let lastNet = null;
-let lastCpu = null;
+let lastCores = null;
+let cache = null;
+let inflight = null;
+let lastViewer = 0;
+let timer = null;
 
 function pushHistory(stats) {
-  history.push({
+  history.push(normalizeHistoryRow({
     ts: stats.ts,
     iso: stats.iso,
     cpu: stats.cpu?.busy ?? null,
@@ -24,83 +31,67 @@ function pushHistory(stats) {
     thermal: stats.thermal?.state ?? null,
     load1: stats.cpu?.load?.[0] ?? null,
     lm_loaded: stats.lmstudio?.loaded ?? null,
-  });
+  }));
   if (history.length > HISTORY_LIMIT) history.shift();
 }
 
-function cpuBusy() {
-  const cpus = os.cpus();
-  let idle = 0;
-  let total = 0;
-  const cores = [];
-  for (const cpu of cpus) {
+function snapshotCores() {
+  return os.cpus().map((cpu) => {
     const times = cpu.times;
-    const sum = times.user + times.nice + times.sys + times.idle + times.irq;
-    const busy = sum - times.idle;
-    cores.push(sum ? Math.round((busy / sum) * 1000) / 10 : 0);
-    idle += times.idle;
-    total += sum;
-  }
-  if (!lastCpu) {
-    lastCpu = { idle, total, cores };
-    return { busy: cores.reduce((a, b) => a + b, 0) / (cores.length || 1), cores };
-  }
-  const idleDelta = idle - lastCpu.idle;
-  const totalDelta = total - lastCpu.total;
-  lastCpu = { idle, total, cores };
-  const busy = totalDelta > 0 ? ((totalDelta - idleDelta) / totalDelta) * 100 : 0;
+    return {
+      idle: times.idle,
+      total: times.user + times.nice + times.sys + times.idle + times.irq,
+    };
+  });
+}
+
+function cpuBusy() {
+  const current = snapshotCores();
+  const cores = coreBusyDelta(lastCores, current).map((value) => Math.round(value * 10) / 10);
+  lastCores = current;
+  const busy = cores.length ? cores.reduce((sum, value) => sum + value, 0) / cores.length : 0;
   return { busy: Math.round(busy * 10) / 10, cores };
 }
 
 async function macMemory() {
   const total = os.totalmem();
-  const pageSize = 16384;
-  let used = total - os.freemem();
+  let used = 0;
   let wired = 0;
   let compressed = 0;
   let cached = 0;
   let app = 0;
   try {
     const vm = await runCommand("/usr/bin/vm_stat", []);
-    const grab = (label) => {
-      const match = new RegExp(`${label}:\\s+(\\d+)`).exec(vm.stdout);
-      return match ? Number(match[1]) * pageSize : 0;
-    };
-    wired = grab("Pages wired down");
-    compressed = grab("Pages occupied by compressor");
-    cached = grab("File-backed pages") || grab("Pages purgeable");
-    app = grab("Anonymous pages");
-    const free = grab("Pages free") + grab("Pages speculative");
-    used = Math.max(0, total - free);
+    const parsed = parseVmStat(vm.stdout);
+    used = memoryUsedBytes(parsed);
+    app = Math.max(0, parsed.anonymous - parsed.purgeable) * parsed.pageSize;
+    wired = parsed.wired * parsed.pageSize;
+    compressed = parsed.compressed * parsed.pageSize;
+    cached = parsed.fileBacked * parsed.pageSize;
   } catch {
-    // Fall back to Node's process-wide figures.
+    used = Math.max(0, total - os.freemem());
   }
   let swap = { total_mb: 0, used_mb: 0, free_mb: 0 };
   try {
-    const swapOut = await runCommand("/usr/sbin/sysctl", ["vm.swapusage"]);
+    const swapOut = await runCommand("/usr/sbin/sysctl", ["-n", "vm.swapusage"]);
     const match = /total = ([\d.]+)M\s+used = ([\d.]+)M\s+free = ([\d.]+)M/.exec(swapOut.stdout);
-    if (match) {
-      swap = { total_mb: Number(match[1]), used_mb: Number(match[2]), free_mb: Number(match[3]) };
-    }
+    if (match) swap = { total_mb: Number(match[1]), used_mb: Number(match[2]), free_mb: Number(match[3]) };
   } catch {
     // Swap is optional.
   }
   let pressure = "unknown";
   try {
-    const pressureOut = await runCommand("/usr/bin/memory_pressure", []);
-    if (/critical/i.test(pressureOut.stdout)) pressure = "critical";
-    else if (/warn/i.test(pressureOut.stdout)) pressure = "warn";
-    else pressure = "normal";
+    const level = await runCommand("/usr/sbin/sysctl", ["-n", "kern.memorystatus_vm_pressure_level"]);
+    pressure = pressureLabel(level.stdout.trim());
   } catch {
-    const pct = total ? used / total : 0;
-    pressure = pct > 0.9 ? "warn" : "normal";
+    pressure = "unknown";
   }
-  const gb = (bytes) => Math.round((bytes / 1024 / 1024 / 1024) * 10) / 10;
+  const gb = (bytes) => bytes / 1024 / 1024 / 1024;
   return {
     total_gb: gb(total),
     used_gb: gb(used),
     free_gb: gb(Math.max(0, total - used)),
-    used_pct: total ? Math.round((used / total) * 1000) / 10 : 0,
+    used_pct: total ? (used / total) * 100 : 0,
     app_gb: gb(app),
     wired_gb: gb(wired),
     compressed_gb: gb(compressed),
@@ -113,27 +104,7 @@ async function macMemory() {
 async function macDisks() {
   try {
     const df = await runCommand("/bin/df", ["-kP"]);
-    const rows = [];
-    for (const line of df.stdout.trim().split("\n").slice(1)) {
-      const parts = line.split(/\s+/);
-      if (parts.length < 6) continue;
-      const mount = parts[5];
-      if (mount !== "/" && !mount.startsWith("/Volumes/")) continue;
-      if (/^\/Volumes\/(Recovery|VM|Update|xarts|iSCPreboot|Hardware|Preboot)/.test(mount)) continue;
-      const total = Number(parts[1]) / 1024 / 1024;
-      const used = Number(parts[2]) / 1024 / 1024;
-      const free = Number(parts[3]) / 1024 / 1024;
-      rows.push({
-        name: mount === "/" ? "Macintosh HD" : mount.split("/").pop(),
-        mount,
-        internal: mount === "/",
-        total_gb: Math.round(total * 10) / 10,
-        free_gb: Math.round(free * 10) / 10,
-        used_gb: Math.round(used * 10) / 10,
-        used_pct: total ? Math.round((used / total) * 1000) / 10 : 0,
-      });
-    }
-    return rows;
+    return pickDisks(parseDf(df.stdout));
   } catch {
     return [];
   }
@@ -141,25 +112,15 @@ async function macDisks() {
 
 async function macNetwork() {
   try {
-    const out = await runCommand("/usr/sbin/netstat", ["-ib"]);
-    let inBytes = 0;
-    let outBytes = 0;
-    for (const line of out.stdout.split("\n")) {
-      const parts = line.trim().split(/\s+/);
-      if (parts.length < 10) continue;
-      if (parts[0] === "Name" || parts[0] === "lo0") continue;
-      const ibytes = Number(parts[6]);
-      const obytes = Number(parts[9]);
-      if (Number.isFinite(ibytes)) inBytes += ibytes;
-      if (Number.isFinite(obytes)) outBytes += obytes;
-    }
+    const out = await runCommand("/usr/sbin/netstat", ["-ibn"]);
+    const { inBytes, outBytes } = parseNetstat(out.stdout);
     const now = Date.now();
     let inBps = 0;
     let outBps = 0;
     if (lastNet) {
       const dt = Math.max(0.001, (now - lastNet.ts) / 1000);
-      inBps = Math.max(0, Math.round((inBytes - lastNet.inBytes) / dt));
-      outBps = Math.max(0, Math.round((outBytes - lastNet.outBytes) / dt));
+      inBps = Math.max(0, (inBytes - lastNet.inBytes) / dt);
+      outBps = Math.max(0, (outBytes - lastNet.outBytes) / dt);
     }
     lastNet = { ts: now, inBytes, outBytes };
     return { in_bps: inBps, out_bps: outBps };
@@ -176,8 +137,8 @@ async function macGpu() {
     const alloc = /"Alloc system memory"\s*=\s*(\d+)/.exec(out.stdout);
     return {
       util: util ? Number(util[1]) : null,
-      in_use_mb: used ? Math.round(Number(used[1]) / 1024 / 1024) : null,
-      alloc_mb: alloc ? Math.round(Number(alloc[1]) / 1024 / 1024) : null,
+      in_use_mb: used ? Number(used[1]) / 1024 / 1024 : null,
+      alloc_mb: alloc ? Number(alloc[1]) / 1024 / 1024 : null,
     };
   } catch {
     return { util: null, in_use_mb: null, alloc_mb: null };
@@ -211,7 +172,11 @@ async function macProcs() {
       .map((line) => {
         const match = line.trim().match(/^([\d.]+)\s+([\d.]+)\s+(.*)$/);
         if (!match) return null;
-        return { name: match[3].split("/").pop(), cpu: Number(match[1]), mem_mb: Math.round(Number(match[2]) * os.totalmem() / 100 / 1024 / 1024) };
+        return {
+          name: match[3].split("/").pop(),
+          cpu: Number(match[1]),
+          mem_mb: (Number(match[2]) * os.totalmem()) / 100 / 1024 / 1024,
+        };
       })
       .filter(Boolean);
     return {
@@ -226,19 +191,18 @@ async function macProcs() {
 async function collectLocal() {
   const now = Date.now();
   const cpu = cpuBusy();
-  const load = os.loadavg();
   const stats = {
     ts: now,
     iso: new Date(now).toISOString(),
-    uptime_s: Math.round(os.uptime()),
+    uptime_s: os.uptime(),
     demo: false,
-    cpu: { busy: cpu.busy, cores: cpu.cores, load, ncpu: os.cpus().length },
+    cpu: { busy: cpu.busy, cores: cpu.cores, load: os.loadavg(), ncpu: os.cpus().length },
     gpu: { util: null, in_use_mb: null, alloc_mb: null },
     mem: {
-      total_gb: Math.round((os.totalmem() / 1024 / 1024 / 1024) * 10) / 10,
-      used_gb: Math.round(((os.totalmem() - os.freemem()) / 1024 / 1024 / 1024) * 10) / 10,
-      free_gb: Math.round((os.freemem() / 1024 / 1024 / 1024) * 10) / 10,
-      used_pct: Math.round(((os.totalmem() - os.freemem()) / os.totalmem()) * 1000) / 10,
+      total_gb: os.totalmem() / 1024 / 1024 / 1024,
+      used_gb: (os.totalmem() - os.freemem()) / 1024 / 1024 / 1024,
+      free_gb: os.freemem() / 1024 / 1024 / 1024,
+      used_pct: ((os.totalmem() - os.freemem()) / os.totalmem()) * 100,
       app_gb: null,
       wired_gb: null,
       compressed_gb: null,
@@ -264,35 +228,51 @@ async function collectLocal() {
   return stats;
 }
 
-export async function collectStats(config) {
-  if (config.demo) {
-    const stats = demoStats();
-    pushHistory(stats);
-    return stats;
-  }
+async function collectFresh(config) {
+  if (config.demo) return demoStats();
   if (config.studioMonitor?.enabled) {
     try {
       const result = await fetchJson(`${config.studioMonitor.baseUrl.replace(/\/$/, "")}/api/stats`);
-      if (result.ok && result.body) {
-        const stats = { ...result.body, demo: false, source: "studio-monitor" };
-        pushHistory(stats);
-        return stats;
-      }
+      if (result.ok && result.body) return { ...result.body, demo: false, source: "studio-monitor" };
     } catch {
       // Fall through to local collectors.
     }
   }
-  const stats = await collectLocal();
-  pushHistory(stats);
-  return stats;
+  return collectLocal();
+}
+
+export function noteViewer() {
+  lastViewer = Date.now();
+}
+
+export function cachedStats() {
+  return cache;
+}
+
+export async function collectStats(config) {
+  noteViewer();
+  if (cache && Date.now() - cache.ts < 1500) return cache;
+  if (inflight) return inflight;
+  inflight = collectFresh(config)
+    .then((raw) => {
+      const stats = normalizeStats(raw);
+      cache = stats;
+      pushHistory(stats);
+      return stats;
+    })
+    .finally(() => {
+      inflight = null;
+    });
+  return inflight;
 }
 
 export async function collectHistory(config) {
-  if (config.demo) return demoHistory();
+  noteViewer();
+  if (config.demo) return demoHistory().map(normalizeHistoryRow);
   if (config.studioMonitor?.enabled) {
     try {
       const result = await fetchJson(`${config.studioMonitor.baseUrl.replace(/\/$/, "")}/api/history`);
-      if (result.ok && Array.isArray(result.body)) return result.body;
+      if (result.ok && Array.isArray(result.body)) return result.body.map(normalizeHistoryRow);
     } catch {
       // Use the in-memory ring.
     }
@@ -301,9 +281,15 @@ export async function collectHistory(config) {
 }
 
 export function startSampler(config) {
-  const tick = () => {
+  if (timer) return timer;
+  timer = setInterval(() => {
+    if (Date.now() - lastViewer > VIEW_WINDOW_MS) return;
     collectStats(config).catch(() => {});
-  };
-  tick();
-  return setInterval(tick, 2000);
+  }, 2000);
+  return timer;
+}
+
+export function stopSampler() {
+  if (timer) clearInterval(timer);
+  timer = null;
 }

@@ -12,26 +12,26 @@ const MODELS = [
     architectureLabel: "MoE",
   },
   {
-    id: "qwen3-30b-a3b",
-    name: "Qwen3 30B A3B",
+    id: "gemma-4-26b-a4b",
+    name: "gemma-4-26b-a4b",
     source: "lmstudio",
     type: "llm",
-    quantization: "Q5_K_M",
+    quantization: "Q4_K_M",
     state: "not-loaded",
     maxContext: 32768,
-    sizeGb: 18.1,
+    sizeGb: 16.2,
     architecture: "moe",
     architectureLabel: "MoE",
   },
   {
-    id: "llama-3.1-8b-instruct",
-    name: "Llama 3.1 8B Instruct",
+    id: "qwen3.5-9b",
+    name: "qwen3.5-9b",
     source: "litert",
     type: "llm",
     quantization: "Q4_0",
     state: "loaded",
     maxContext: 8192,
-    sizeGb: 4.7,
+    sizeGb: 5.4,
     architecture: "dense",
     architectureLabel: "Dense",
   },
@@ -41,7 +41,7 @@ const MODELS = [
     source: "litert",
     type: "llm",
     quantization: null,
-    state: "not-loaded",
+    state: "loaded",
     maxContext: 4096,
     sizeGb: 3.2,
     architecture: "unknown",
@@ -61,26 +61,28 @@ export function demoStats(now = Date.now()) {
   const t = Math.floor(now / 2000);
   const cpu = Math.max(4, Math.min(96, wave(28, 14, t, 0.2)));
   const gpu = Math.max(2, Math.min(98, wave(41, 18, t, 1.1)));
-  const memPct = Math.max(30, Math.min(92, wave(61, 6, t, 0.4)));
-  const usedGb = Math.round((128 * memPct) / 100 * 10) / 10;
+  const memPct = Math.max(30, Math.min(92, wave(58, 6, t, 0.4)));
+  const usedGb = Math.round((64 * memPct) / 100 * 10) / 10;
+  const swapUsed = Math.round(Math.max(512, Math.min(9000, wave(4200, 1800, t, 0.8))));
+  const cores = Array.from({ length: 18 }, (_, index) => Math.max(2, Math.min(98, cpu + ((index % 5) - 2) * 3)));
   return {
     ts: now,
     iso: new Date(now).toISOString(),
     uptime_s: 86400 * 3 + (t % 3600),
     demo: true,
-    cpu: { busy: cpu, cores: [cpu - 6, cpu + 4, cpu - 2, cpu + 8, cpu, cpu + 3, cpu - 4, cpu + 1], load: [1.4, 1.2, 1.1], ncpu: 16 },
+    cpu: { busy: cpu, cores, load: [1.4, 1.2, 1.1], ncpu: 18 },
     gpu: { util: gpu, in_use_mb: 18432, alloc_mb: 24576 },
     mem: {
-      total_gb: 128,
+      total_gb: 64,
       used_gb: usedGb,
-      free_gb: Math.round((128 - usedGb) * 10) / 10,
+      free_gb: Math.round((64 - usedGb) * 10) / 10,
       used_pct: memPct,
-      app_gb: 42.1,
-      wired_gb: 8.4,
-      compressed_gb: 3.1,
-      cached_gb: 18.6,
+      app_gb: 22.4,
+      wired_gb: 6.1,
+      compressed_gb: 2.8,
+      cached_gb: 9.6,
       pressure: memPct > 80 ? "warn" : "normal",
-      swap: { total_mb: 8192, used_mb: 512, free_mb: 7680 },
+      swap: { total_mb: 10240, used_mb: swapUsed, free_mb: 10240 - swapUsed },
     },
     net: { in_bps: 240000 + (t % 9) * 18000, out_bps: 82000 + (t % 5) * 9000 },
     procs: {
@@ -94,7 +96,7 @@ export function demoStats(now = Date.now()) {
       ],
     },
     disk: [
-      { name: "Macintosh HD", mount: "/", internal: true, total_gb: 994, free_gb: 412, used_gb: 582, used_pct: 58.6 },
+      { name: "Macintosh HD", mount: "/System/Volumes/Data", internal: true, total_gb: 994, free_gb: 412, used_gb: 582, used_pct: 58.6 },
       { name: "External SSD", mount: "/Volumes/WorkSSD", internal: false, total_gb: 1863, free_gb: 640, used_gb: 1223, used_pct: 65.6 },
     ],
     thermal: { state: "nominal", detail: "Sample thermal state" },
@@ -104,7 +106,7 @@ export function demoStats(now = Date.now()) {
       models: 2,
       details: [
         { identifier: "gpt-oss-20b", model: "gpt-oss-20b", status: "loaded", size_gb: 12.4 },
-        { identifier: "qwen3-30b-a3b", model: "Qwen3 30B A3B", status: "not-loaded", size_gb: 18.1 },
+        { identifier: "gemma-4-26b-a4b", model: "gemma-4-26b-a4b", status: "not-loaded", size_gb: 16.2 },
       ],
       size_gb: 12.4,
     },

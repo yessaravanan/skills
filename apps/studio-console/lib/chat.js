@@ -27,6 +27,13 @@ export function chatProviders(config) {
   return providers;
 }
 
+function watchDisconnect(req, res, abort) {
+  const stop = () => abort.abort();
+  req.on("aborted", stop);
+  res.on("close", stop);
+  req.socket?.on("close", stop);
+}
+
 export async function streamChat(config, body, req, res) {
   const provider = String(body.provider || "");
   const model = String(body.model || "");
@@ -42,68 +49,84 @@ export async function streamChat(config, body, req, res) {
     throw error;
   }
 
-  res.writeHead(200, {
-    "Content-Type": "text/event-stream; charset=utf-8",
-    "Cache-Control": "no-store",
-    Connection: "keep-alive",
-  });
+  const abort = new AbortController();
+  watchDisconnect(req, res, abort);
 
   if (config.demo) {
+    res.writeHead(200, {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-store",
+      Connection: "keep-alive",
+    });
     const prompt = String(messages.at(-1)?.content || "");
     for (const chunk of demoChatChunks(prompt)) {
+      if (abort.signal.aborted) break;
       res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: chunk } }] })}\n\n`);
       await new Promise((resolve) => setTimeout(resolve, 18));
     }
-    res.write("data: [DONE]\n\n");
-    res.end();
+    if (!res.writableEnded) {
+      res.write("data: [DONE]\n\n");
+      res.end();
+    }
     return;
   }
 
   const base = providerBase(config, provider);
   if (!base) {
-    res.write(`data: ${JSON.stringify({ error: "Unknown or disabled provider" })}\n\n`);
-    res.end();
-    return;
+    const error = new Error("Unknown or disabled provider");
+    error.status = 400;
+    throw error;
   }
 
   const headers = { "Content-Type": "application/json" };
   if (provider === "omniroute") {
     const key = String(req.headers["x-omniroute-key"] || "");
     if (!key) {
-      res.write(`data: ${JSON.stringify({ error: "OmniRoute key required in this browser tab" })}\n\n`);
-      res.end();
-      return;
+      const error = new Error("OmniRoute key required in this browser tab");
+      error.status = 400;
+      throw error;
     }
     headers.Authorization = `Bearer ${key}`;
   }
 
-  const abort = new AbortController();
-  req.on("close", () => abort.abort());
-
+  let cleanup = () => {};
   try {
-    const upstream = await fetchStream(`${base.replace(/\/$/, "")}/v1/chat/completions`, {
+    const streamed = await fetchStream(`${base.replace(/\/$/, "")}/v1/chat/completions`, {
       headers,
       body: JSON.stringify({ model, messages, stream: true }),
       signal: abort.signal,
     });
+    cleanup = streamed.cleanup;
+    const upstream = streamed.response;
     if (!upstream.ok || !upstream.body) {
-      res.write(`data: ${JSON.stringify({ error: `Upstream status ${upstream.status}` })}\n\n`);
-      res.end();
-      return;
+      const error = new Error(`Upstream status ${upstream.status}`);
+      error.status = 502;
+      throw error;
     }
+    res.writeHead(200, {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-store",
+      Connection: "keep-alive",
+    });
     for await (const chunk of upstream.body) {
+      if (abort.signal.aborted) break;
       res.write(chunk);
     }
-    res.end();
+    if (!res.writableEnded) res.end();
   } catch (error) {
     if (error.name !== "AbortError") {
       logLine("error", "chat stream failed", { provider, model });
-      if (!res.writableEnded) {
+      if (!res.headersSent) {
+        res.writeHead(error.status || 502, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ error: error.message || "Chat stream failed" }));
+      } else if (!res.writableEnded) {
         res.write(`data: ${JSON.stringify({ error: "Chat stream failed" })}\n\n`);
         res.end();
       }
     } else if (!res.writableEnded) {
       res.end();
     }
+  } finally {
+    cleanup();
   }
 }

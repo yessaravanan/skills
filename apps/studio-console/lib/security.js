@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { isLoopback } from "./bind.js";
 
 const CSRF_COOKIE = "studio_csrf";
 
@@ -8,8 +9,13 @@ export function parseCookies(header) {
     const idx = part.indexOf("=");
     if (idx === -1) continue;
     const key = part.slice(0, idx).trim();
-    const value = part.slice(idx + 1).trim();
-    if (key) out[key] = decodeURIComponent(value);
+    const raw = part.slice(idx + 1).trim();
+    if (!key) continue;
+    try {
+      out[key] = decodeURIComponent(raw);
+    } catch {
+      out[key] = "";
+    }
   }
   return out;
 }
@@ -26,10 +32,21 @@ export function readCsrfCookie(req) {
   return parseCookies(req.headers.cookie)[CSRF_COOKIE] || "";
 }
 
+export function requestHostname(req) {
+  return String(req.headers.host || "")
+    .toLowerCase()
+    .replace(/:\d+$/, "")
+    .replace(/^\[|\]$/g, "");
+}
+
+export function viewerIsLoopback(req) {
+  return isLoopback(requestHostname(req));
+}
+
 export function hostAllowed(req, config) {
   const host = String(req.headers.host || "").toLowerCase();
   if (!host) return false;
-  const hostname = host.replace(/:\d+$/, "").replace(/^\[|\]$/g, "");
+  const hostname = requestHostname(req);
   if (hostname === "127.0.0.1" || hostname === "localhost" || hostname === "::1") return true;
   const allowed = (config.allowedHosts || []).map((item) => String(item).toLowerCase());
   if (allowed.includes(host)) return true;
@@ -53,13 +70,15 @@ export function originAllowed(req, config) {
   });
 }
 
-export function tailscaleLogin(req) {
+export function tailscaleLogin(req, config) {
+  if (!isLoopback(config.bind)) return "";
   return String(req.headers["tailscale-user-login"] || "").trim();
 }
 
 export function loginAllowed(req, config) {
-  if (!config.auth?.requireTailscaleLogin) return true;
-  const login = tailscaleLogin(req).toLowerCase();
+  if (config.demo) return viewerIsLoopback(req);
+  if (!config.auth?.requireTailscaleLogin) return false;
+  const login = tailscaleLogin(req, config).toLowerCase();
   if (!login) return false;
   return (config.auth.allowedLogins || []).some((item) => String(item).toLowerCase() === login);
 }

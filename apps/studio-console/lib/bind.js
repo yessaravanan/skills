@@ -18,6 +18,11 @@ export function isTailscaleAddress(host) {
   return false;
 }
 
+export function isTsNetHost(host) {
+  const value = String(host || "").toLowerCase().replace(/\.$/, "");
+  return value === "ts.net" ? false : value.endsWith(".ts.net");
+}
+
 export function assertSafeBind(host) {
   const value = String(host || "").trim();
   if (!value) throw new Error("Bind address is required");
@@ -41,4 +46,28 @@ export function assertSafeUpstream(urlString) {
   const host = url.hostname.replace(/^\[|\]$/g, "");
   if (isLoopback(host) || isTailscaleAddress(host)) return url;
   throw new Error("Upstream URL must stay on loopback or Tailscale");
+}
+
+export function assertSafeOpenUrl(urlString) {
+  let url;
+  try {
+    url = new URL(urlString);
+  } catch {
+    throw new Error("Open URL is invalid");
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error("Open URL must be http or https");
+  }
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  if (isLoopback(host) || isTailscaleAddress(host) || isTsNetHost(host)) return url;
+  throw new Error("Open URL must stay on loopback, Tailscale, or a .ts.net name");
+}
+
+export function isLoopbackUrl(urlString) {
+  try {
+    const host = new URL(urlString).hostname.replace(/^\[|\]$/g, "");
+    return isLoopback(host);
+  } catch {
+    return false;
+  }
 }

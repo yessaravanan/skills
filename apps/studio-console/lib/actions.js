@@ -1,7 +1,15 @@
+import os from "node:os";
+import path from "node:path";
 import { runCommand } from "./exec.js";
 import { logLine } from "./log.js";
 
 const audit = [];
+
+export function resolveLmsBinary(config) {
+  const configured = String(config.actions?.lmsBinary || "").trim();
+  if (configured && !configured.includes("..")) return configured;
+  return path.join(os.homedir(), ".lmstudio", "bin", "lms");
+}
 
 export function listActions(config) {
   const enabled = Boolean(config.actions?.enabled);
@@ -12,20 +20,6 @@ export function listActions(config) {
       kind: "restart-agent",
       title: agent.title || `Restart ${agent.id}`,
       target: agent.id,
-      enabled,
-    });
-  }
-  if (config.actions?.lmStudioModels) {
-    items.push({
-      id: "lmstudio:load",
-      kind: "load-model",
-      title: "Load LM Studio model",
-      enabled,
-    });
-    items.push({
-      id: "lmstudio:unload",
-      kind: "unload-model",
-      title: "Unload LM Studio model",
       enabled,
     });
   }
@@ -78,31 +72,28 @@ export async function runAction(config, body, models) {
 
   if (actionId === "lmstudio:load" || actionId === "lmstudio:unload") {
     const modelId = String(body.modelId || "");
-    const known = (models || []).some((model) => model.id === modelId && model.source === "lmstudio");
+    const known = (models || []).find((model) => model.id === modelId && model.source === "lmstudio");
     if (!known) {
       const error = new Error("Unknown LM Studio model");
       error.status = 400;
       throw error;
     }
+    const verb = actionId.endsWith("unload") ? "unload" : "load";
     if (config.demo) {
       record({ actionId, result: "demo", target: modelId });
-      return { ok: true, demo: true, message: `Sample ${actionId.endsWith("load") ? "load" : "unload"} of ${modelId}` };
+      return { ok: true, demo: true, message: `Sample ${verb} of ${known.name}` };
     }
-    const binary = config.actions.lmsBinary;
-    if (!binary || binary.includes("..")) {
-      const error = new Error("lms binary is not configured");
-      error.status = 500;
-      throw error;
-    }
-    const verb = actionId.endsWith("unload") ? "unload" : "load";
-    const result = await runCommand(binary, [verb, modelId], { timeoutMs: 30000 });
+    const binary = resolveLmsBinary(config);
+    const args = verb === "load" ? ["load", "--yes", modelId] : ["unload", modelId];
+    const timeoutMs = verb === "load" ? 180000 : 60000;
+    const result = await runCommand(binary, args, { timeoutMs });
     record({ actionId, result: result.code === 0 ? "ok" : "error", target: modelId });
     if (result.code !== 0) {
-      const error = new Error("lms did not complete");
+      const error = new Error(`lms ${verb} did not complete`);
       error.status = 500;
       throw error;
     }
-    return { ok: true, message: `${verb} ${modelId}` };
+    return { ok: true, message: `${verb} ${known.name}` };
   }
 
   const error = new Error("Unknown action");

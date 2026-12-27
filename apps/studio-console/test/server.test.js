@@ -27,6 +27,8 @@ test("demo session and stats are labelled sample data", async () => {
     const payload = await stats.json();
     assert.equal(payload.demo, true);
     assert.ok(payload.disk.some((disk) => disk.name === "External SSD"));
+    assert.equal(payload.cpu.ncpu, 18);
+    assert.equal(payload.mem.total_gb, 64);
   });
 });
 
@@ -52,12 +54,15 @@ test("mutations without CSRF or Origin fail", async () => {
   });
 });
 
-test("Tailscale login is required when configured", async () => {
-  await withServer({ auth: { requireTailscaleLogin: true, allowedLogins: ["owner@example.com"] } }, async (base) => {
+test("live mode requires an allowlisted Tailscale login", async () => {
+  await withServer({
+    demo: false,
+    auth: { requireTailscaleLogin: true, allowedLogins: ["owner@tailnet.example"] },
+  }, async (base) => {
     const denied = await fetch(`${base}/api/stats`, { headers: { Host: "127.0.0.1" } });
     assert.equal(denied.status, 401);
     const allowed = await fetch(`${base}/api/stats`, {
-      headers: { Host: "127.0.0.1", "Tailscale-User-Login": "owner@example.com" },
+      headers: { Host: "127.0.0.1", "Tailscale-User-Login": "owner@tailnet.example" },
     });
     assert.equal(allowed.status, 200);
   });

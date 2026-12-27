@@ -1,11 +1,20 @@
 import { assertSafeUpstream } from "./bind.js";
 
+function rejectRedirect(response) {
+  if (response.status >= 300 && response.status < 400) {
+    const error = new Error("Upstream redirect refused");
+    error.status = 502;
+    throw error;
+  }
+}
+
 export async function fetchJson(urlString, { timeoutMs = 2500, headers = {} } = {}) {
   const url = assertSafeUpstream(urlString);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(url, { headers, signal: controller.signal });
+    const response = await fetch(url, { headers, signal: controller.signal, redirect: "manual" });
+    rejectRedirect(response);
     const text = await response.text();
     let body = null;
     try {
@@ -29,14 +38,24 @@ export async function fetchStream(urlString, { method = "POST", headers = {}, bo
     else signal.addEventListener("abort", onAbort, { once: true });
   }
   try {
-    return await fetch(url, {
+    const response = await fetch(url, {
       method,
       headers,
       body,
       signal: controller.signal,
+      redirect: "manual",
     });
-  } finally {
+    rejectRedirect(response);
+    return {
+      response,
+      cleanup() {
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener("abort", onAbort);
+      },
+    };
+  } catch (error) {
     clearTimeout(timer);
     if (signal) signal.removeEventListener("abort", onAbort);
+    throw error;
   }
 }

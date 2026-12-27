@@ -1,8 +1,9 @@
 import { fetchJson } from "./http.js";
 import { decorateModel } from "./models.js";
 import { demoModels, demoServices } from "./demo.js";
+import { isLoopbackUrl } from "./bind.js";
 
-export async function listModels(config) {
+export async function listModels(config, { omnirouteKey = "" } = {}) {
   if (config.demo) return demoModels();
   const models = [];
   const map = config.modelArchMap || {};
@@ -21,38 +22,74 @@ export async function listModels(config) {
     try {
       const result = await fetchJson(`${server.baseUrl.replace(/\/$/, "")}/v1/models`);
       const rows = result.body?.data || [];
-      for (const row of rows) models.push(decorateModel(row, server.id, map));
+      const listedAsLoaded = server.treatListedAsLoaded !== false;
+      for (const row of rows) models.push(decorateModel(row, server.id, map, { listedAsLoaded }));
     } catch {
       // Optional local server.
+    }
+  }
+
+  if (config.omniroute?.enabled && omnirouteKey) {
+    try {
+      const result = await fetchJson(`${config.omniroute.baseUrl.replace(/\/$/, "")}/v1/models`, {
+        headers: { Authorization: `Bearer ${omnirouteKey}` },
+      });
+      const rows = result.body?.data || [];
+      for (const row of rows) models.push(decorateModel(row, "omniroute", map, { listedAsLoaded: true }));
+    } catch {
+      // Key or gateway may be unavailable.
     }
   }
   return models;
 }
 
-export async function probeServices(config) {
-  if (config.demo) return demoServices(config);
-  const out = [];
-  for (const service of config.services || []) {
-    const started = Date.now();
-    let status = "down";
-    try {
-      if (service.probeUrl) {
-        const result = await fetchJson(service.probeUrl, { timeoutMs: 1800 });
-        status = result.ok || result.status < 500 ? "up" : "down";
-      }
-    } catch {
-      status = "down";
-    }
-    out.push({
-      id: service.id,
-      name: service.name,
-      status,
-      latencyMs: Date.now() - started,
-      openUrl: service.localOnly || service.id === "hermes" ? null : service.openUrl || null,
-      localOnly: Boolean(service.localOnly) || service.id === "hermes",
-      note: service.note || (service.id === "hermes" ? "Local only. This console does not proxy or expose Hermes." : null),
-      demo: false,
-    });
+function presentService(service, status, latencyMs, viewerLoopback) {
+  const studioOnly = Boolean(service.openUrl && isLoopbackUrl(service.openUrl));
+  const canOpen = service.openUrl && !service.localOnly && service.id !== "hermes" && (viewerLoopback || !studioOnly);
+  return {
+    id: service.id,
+    name: service.name,
+    status,
+    latencyMs,
+    openUrl: canOpen ? service.openUrl : null,
+    studioOnly,
+    localOnly: Boolean(service.localOnly) || service.id === "hermes",
+    note:
+      service.note ||
+      (service.id === "hermes"
+        ? "Local only. This console does not proxy or expose Hermes."
+        : studioOnly && !viewerLoopback
+          ? "Studio-only. Open this on the Mac itself."
+          : null),
+  };
+}
+
+export async function probeServices(config, { viewerLoopback = true } = {}) {
+  if (config.demo) {
+    return demoServices(config).map((service) => ({
+      ...service,
+      openUrl: service.openUrl && (viewerLoopback || !isLoopbackUrl(service.openUrl)) ? service.openUrl : null,
+      studioOnly: Boolean(service.openUrl && isLoopbackUrl(service.openUrl)),
+      note:
+        service.note ||
+        (service.openUrl && isLoopbackUrl(service.openUrl) && !viewerLoopback
+          ? "Studio-only. Open this on the Mac itself."
+          : service.note),
+    }));
   }
-  return out;
+  return Promise.all(
+    (config.services || []).map(async (service) => {
+      const started = Date.now();
+      let status = "down";
+      try {
+        if (service.probeUrl) {
+          const result = await fetchJson(service.probeUrl, { timeoutMs: 1800 });
+          status = result.ok || result.status < 500 ? "up" : "down";
+        }
+      } catch {
+        status = "down";
+      }
+      return { ...presentService(service, status, Date.now() - started, viewerLoopback), demo: false };
+    }),
+  );
 }

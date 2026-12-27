@@ -25,7 +25,7 @@ cp config.example.json config.local.json
 ```
 
 2. Set `allowedHosts` to `127.0.0.1:8792`, `localhost:8792`, and the Studio's MagicDNS name if you will use `tailscale serve`.
-3. Point `lmStudio.baseUrl`, LiteRT-LM, and service probe URLs at the ports those tools actually use. Keep every URL on loopback or a Tailscale address.
+3. Point `lmStudio.baseUrl`, LiteRT-LM, and service probe URLs at the ports those tools actually use. Probe URLs must stay on loopback or a Tailscale address. Browser Open links may also use the Studio `.ts.net` name. Loopback Open links are offered only when the console itself is opened on the Mac.
 4. Leave `actions.enabled` false until you are ready to allow a named launchd restart or an `lms` load/unload.
 5. Start the server:
 
@@ -37,17 +37,18 @@ Live collectors use built-in macOS tools (`vm_stat`, `sysctl`, `df`, `netstat`, 
 
 ## Put it behind tailscale serve
 
-Keep the Node process on `127.0.0.1:8792`. Then, on the Studio:
+Keep the Node process on `127.0.0.1:8792`. Then, on the Studio, publish it on an unused HTTPS port. Ports 443, 8443, and 8444 are often already taken:
 
 ```bash
-tailscale serve --bg 8792
+tailscale serve --bg --https=8445 8792
 ```
 
 In `config.local.json`:
 
-- set `auth.requireTailscaleLogin` to `true`
-- set `auth.allowedLogins` to the Tailscale login names that may open the console
+- replace `auth.allowedLogins` with the real Tailscale login names that may open the console
 - add the MagicDNS host to `allowedHosts`
+
+Live mode refuses to start until that allowlist is real. The console trusts `Tailscale-User-Login` only while bound to loopback, which is how `tailscale serve` reaches it.
 
 `tailscale serve` stays on the tailnet. Do not enable Funnel, and do not bind this app to `0.0.0.0` or `::`.
 
