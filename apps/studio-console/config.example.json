@@ -4,7 +4,8 @@
   "demo": false,
   "auth": {
     "requireTailscaleLogin": true,
-    "allowedLogins": ["user@example.com"]
+    "allowedLogins": ["user@example.com"],
+    "allowHostDevice": []
   },
   "allowedHosts": [
     "127.0.0.1:8792",
@@ -59,14 +60,14 @@
     {
       "id": "switchboard",
       "name": "Switchboard",
-      "probeUrl": "http://127.0.0.1:8780/health",
+      "probeUrl": "http://127.0.0.1:8780/",
       "openUrl": "https://studio.example.ts.net:8780",
       "localOnly": false
     },
     {
       "id": "hermes",
       "name": "Hermes",
-      "probeUrl": "http://127.0.0.1:8642/health",
+      "probeUrl": "http://127.0.0.1:8642/",
       "openUrl": null,
       "localOnly": true,
       "note": "Local only. This console does not proxy or expose Hermes."

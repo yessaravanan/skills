@@ -60,7 +60,9 @@ test("live mode requires an allowlisted Tailscale login", async () => {
     auth: { requireTailscaleLogin: true, allowedLogins: ["owner@tailnet.example"] },
   }, async (base) => {
     const denied = await fetch(`${base}/api/stats`, { headers: { Host: "127.0.0.1" } });
-    assert.equal(denied.status, 401);
+    assert.equal(denied.status, 403);
+    const deniedBody = await denied.json();
+    assert.match(deniedBody.error, /allowHostDevice/);
     const allowed = await fetch(`${base}/api/stats`, {
       headers: { Host: "127.0.0.1", "Tailscale-User-Login": "owner@tailnet.example" },
     });

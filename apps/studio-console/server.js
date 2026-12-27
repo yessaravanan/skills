@@ -10,6 +10,8 @@ import {
   hostAllowed,
   isMutation,
   loginAllowed,
+  loginDeniedMessage,
+  loginDeniedPage,
   newCsrfToken,
   originAllowed,
   readCsrfCookie,
@@ -87,7 +89,13 @@ export function createServer(config) {
         return;
       }
       if (!loginAllowed(req, config)) {
-        send(res, 401, { error: "Tailscale login required" });
+        const accept = String(req.headers.accept || "");
+        const wantsHtml = accept.includes("text/html") || !String(req.url || "").startsWith("/api/");
+        if (wantsHtml) {
+          send(res, 403, loginDeniedPage(), { "Content-Type": "text/html; charset=utf-8" });
+        } else {
+          send(res, 403, { error: loginDeniedMessage() });
+        }
         return;
       }
 

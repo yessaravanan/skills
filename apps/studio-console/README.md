@@ -47,8 +47,11 @@ In `config.local.json`:
 
 - replace `auth.allowedLogins` with the real Tailscale login names that may open the console
 - add the MagicDNS host to `allowedHosts`
+- leave `auth.allowHostDevice` as `[]` unless you need to open the console on the Studio itself
 
 Live mode refuses to start until that allowlist is real. The console trusts `Tailscale-User-Login` only while bound to loopback, which is how `tailscale serve` reaches it.
+
+A tagged Tailscale node does not send `Tailscale-User-Login` when someone opens a `tailscale serve` app from the Studio itself. That request then gets a 403 page. To allow only the Studio, set `auth.allowHostDevice` to the Studio's own Tailscale IPs, for example `["100.64.0.10"]`. The console then accepts a request with no login header only when the last `X-Forwarded-For` address added by `tailscale serve` is one of those IPs and `Host` is the configured `.ts.net` name. Other devices still need an allowlisted login. Keep this setting off unless you need it.
 
 `tailscale serve` stays on the tailnet. Do not enable Funnel, and do not bind this app to `0.0.0.0` or `::`.
 

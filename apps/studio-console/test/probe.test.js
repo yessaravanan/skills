@@ -30,6 +30,42 @@ test("probes treat a redirect as up without following it", async () => {
   }
 });
 
+test("probes treat 401 and 403 as up", async () => {
+  for (const status of [401, 403]) {
+    const server = await listen((req, res) => {
+      res.writeHead(status, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "auth required" }));
+    });
+    const { port } = server.address();
+    try {
+      const services = await probeServices({
+        demo: false,
+        services: [{ id: "omniroute", name: "OmniRoute", probeUrl: `http://127.0.0.1:${port}/v1/models`, openUrl: null }],
+      });
+      assert.equal(services[0].status, "up");
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  }
+});
+
+test("probes still treat 404 as down", async () => {
+  const server = await listen((req, res) => {
+    res.writeHead(404);
+    res.end();
+  });
+  const { port } = server.address();
+  try {
+    const services = await probeServices({
+      demo: false,
+      services: [{ id: "switchboard", name: "Switchboard", probeUrl: `http://127.0.0.1:${port}/health`, openUrl: null }],
+    });
+    assert.equal(services[0].status, "down");
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test("non-probe fetches still refuse redirects", async () => {
   const server = await listen((req, res) => {
     res.writeHead(302, { Location: "http://127.0.0.1:9/elsewhere" });

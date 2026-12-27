@@ -77,6 +77,7 @@ function restoreFocus(snap) {
 }
 
 function round(value, digits = 1) {
+  if (value == null || value === "") return "—";
   const number = Number(value);
   if (!Number.isFinite(number)) return "—";
   return number.toFixed(digits).replace(/\.0$/, "");
@@ -341,37 +342,37 @@ function closeDetail() {
   restoreFocus(state.sourceKey);
 }
 
-function metricDetail(id) {
+function metricDetail(id, source) {
   const s = state.stats;
   if (!s) return;
   if (id === "cpu") {
     const cores = (s.cpu?.cores || []).map((value, index) => `<li>Core ${escapeHtml(index + 1)}: ${escapeHtml(round(value))}%</li>`).join("");
-    openDetail(`<h2>CPU</h2><p>${escapeHtml(round(s.cpu?.busy))}% busy across ${escapeHtml(s.cpu?.ncpu)} cores.</p><ul>${cores}</ul>`);
+    openDetail(`<h2>CPU</h2><p>${escapeHtml(round(s.cpu?.busy))}% busy across ${escapeHtml(s.cpu?.ncpu)} cores.</p><ul>${cores}</ul>`, source);
     return;
   }
   if (id === "mem" || id === "swap") {
-    openDetail(`<h2>Memory</h2><p>Used ${escapeHtml(round(s.mem?.used_gb))} GB of ${escapeHtml(round(s.mem?.total_gb))} GB.</p><p>App ${escapeHtml(round(s.mem?.app_gb))} · wired ${escapeHtml(round(s.mem?.wired_gb))} · compressed ${escapeHtml(round(s.mem?.compressed_gb))} · cached ${escapeHtml(round(s.mem?.cached_gb))}</p><p>Swap ${escapeHtml(round(s.mem?.swap?.used_mb, 0))} MB used.</p>`);
+    openDetail(`<h2>Memory</h2><p>Used ${escapeHtml(round(s.mem?.used_gb))} GB of ${escapeHtml(round(s.mem?.total_gb))} GB.</p><p>App ${escapeHtml(round(s.mem?.app_gb))} · wired ${escapeHtml(round(s.mem?.wired_gb))} · compressed ${escapeHtml(round(s.mem?.compressed_gb))} · cached ${escapeHtml(round(s.mem?.cached_gb))}</p><p>Swap ${escapeHtml(round(s.mem?.swap?.used_mb, 0))} MB used.</p>`, source);
     return;
   }
   if (id === "gpu") {
-    openDetail(`<h2>GPU</h2><p>Utilisation ${escapeHtml(s.gpu?.util == null ? "Unknown" : `${round(s.gpu.util)}%`)}</p><p>${escapeHtml(round(s.gpu?.in_use_mb, 0))} MB in use, ${escapeHtml(round(s.gpu?.alloc_mb, 0))} MB allocated.</p>`);
+    openDetail(`<h2>GPU</h2><p>Utilisation ${escapeHtml(s.gpu?.util == null ? "Unknown" : `${round(s.gpu.util)}%`)}</p><p>${escapeHtml(round(s.gpu?.in_use_mb, 0))} MB in use, ${escapeHtml(round(s.gpu?.alloc_mb, 0))} MB allocated.</p>`, source);
     return;
   }
   if (id === "net-in" || id === "net-out") {
-    openDetail(`<h2>Network</h2><p>Receive ${escapeHtml(fmtBps(s.net?.in_bps))}</p><p>Send ${escapeHtml(fmtBps(s.net?.out_bps))}</p><p>Sampled ${escapeHtml(sampleTime(s.ts))}</p>`);
+    openDetail(`<h2>Network</h2><p>Receive ${escapeHtml(fmtBps(s.net?.in_bps))}</p><p>Send ${escapeHtml(fmtBps(s.net?.out_bps))}</p><p>Sampled ${escapeHtml(sampleTime(s.ts))}</p>`, source);
     return;
   }
   if (id === "thermal") {
-    openDetail(`<h2>Thermal</h2><p>${escapeHtml(s.thermal?.state ?? "unknown")}</p><p>${escapeHtml(s.thermal?.detail || "No thermal detail")}</p>`);
+    openDetail(`<h2>Thermal</h2><p>${escapeHtml(s.thermal?.state ?? "unknown")}</p><p>${escapeHtml(s.thermal?.detail || "No thermal detail")}</p>`, source);
     return;
   }
   if (id === "uptime") {
     const hours = Math.floor((s.uptime_s || 0) / 3600);
     const minutes = Math.floor(((s.uptime_s || 0) % 3600) / 60);
-    openDetail(`<h2>Uptime</h2><p>${escapeHtml(hours)} h ${escapeHtml(minutes)} min</p><p>Sampled ${escapeHtml(new Date(s.ts).toLocaleString())}</p>`);
+    openDetail(`<h2>Uptime</h2><p>${escapeHtml(hours)} h ${escapeHtml(minutes)} min</p><p>Sampled ${escapeHtml(new Date(s.ts).toLocaleString())}</p>`, source);
     return;
   }
-  openDetail(`<h2>${escapeHtml(id)}</h2><p>No extra detail for this reading.</p>`);
+  openDetail(`<h2>${escapeHtml(id)}</h2><p>No extra detail for this reading.</p>`, source);
 }
 
 async function refresh() {
@@ -391,7 +392,10 @@ async function refresh() {
   $("demo-banner").hidden = !stats.demo;
   if (changed("health", { stats, history, loaded: models.models.filter((model) => model.state === "loaded") })) renderHealth();
   if (changed("models", models.models)) renderModels();
-  if (changed("services", { services: services.services, actions: actions.actions })) renderServices();
+  if (changed("services", {
+    services: services.services.map(({ latencyMs, ...service }) => service),
+    actions: actions.actions,
+  })) renderServices();
   fillChatSelectors();
   restoreFocus(focus);
 }
@@ -542,7 +546,7 @@ function bind() {
   });
   document.body.addEventListener("click", (event) => {
     const metricBtn = event.target.closest("[data-metric]");
-    if (metricBtn) metricDetail(metricBtn.dataset.metric);
+    if (metricBtn) metricDetail(metricBtn.dataset.metric, metricBtn);
     const diskBtn = event.target.closest("[data-disk]");
     if (diskBtn) {
       const disk = state.stats?.disk?.find((item) => item.mount === diskBtn.dataset.disk);

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertSafeBind, assertSafeOpenUrl, assertSafeUpstream, isLoopback } from "./bind.js";
+import { assertSafeBind, assertSafeOpenUrl, assertSafeUpstream, isLoopback, isTailscaleAddress } from "./bind.js";
 import { DEFAULT_ARCH_MAP } from "./models.js";
 
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -31,6 +31,24 @@ function validateUrls(config) {
     if (service.openUrl) assertSafeOpenUrl(service.openUrl);
   }
   for (const url of upstreams) assertSafeUpstream(url);
+}
+
+function validateHostDevice(config) {
+  const value = config.auth?.allowHostDevice;
+  if (value == null || value === false) {
+    config.auth = { ...(config.auth || {}), allowHostDevice: [] };
+    return;
+  }
+  if (!Array.isArray(value)) {
+    throw new Error("auth.allowHostDevice must be an array of the Studio's Tailscale IPs");
+  }
+  for (const item of value) {
+    const ip = String(item || "").trim();
+    if (!ip) continue;
+    if (!isTailscaleAddress(ip)) {
+      throw new Error("auth.allowHostDevice may list only Tailscale addresses");
+    }
+  }
 }
 
 function realLogins(config) {
@@ -74,6 +92,7 @@ export async function loadConfig(options = {}) {
     throw new Error("Port must be an integer from 1 to 65535");
   }
   validateUrls(config);
+  validateHostDevice(config);
   if (!options.skipLiveCheck) assertLiveReady(config);
   config.appRoot = APP_ROOT;
   return config;

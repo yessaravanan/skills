@@ -43,6 +43,10 @@ export async function listModels(config, { omnirouteKey = "" } = {}) {
   return models;
 }
 
+export function probeStatusUp(status) {
+  return (status >= 200 && status < 400) || status === 401 || status === 403;
+}
+
 function presentService(service, status, latencyMs, viewerLoopback) {
   const studioOnly = Boolean(service.openUrl && isLoopbackUrl(service.openUrl));
   const canOpen = service.openUrl && !service.localOnly && service.id !== "hermes" && (viewerLoopback || !studioOnly);
@@ -84,7 +88,7 @@ export async function probeServices(config, { viewerLoopback = true } = {}) {
       try {
         if (service.probeUrl) {
           const result = await fetchJson(service.probeUrl, { timeoutMs: 1800, allowRedirect: true });
-          status = result.status >= 200 && result.status < 400 ? "up" : "down";
+          status = probeStatusUp(result.status) ? "up" : "down";
         }
       } catch {
         status = "down";

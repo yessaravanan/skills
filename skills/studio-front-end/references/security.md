@@ -12,7 +12,7 @@ The console is a private tool on one Mac Studio. Treat every browser request as 
 
 ## Who may call
 
-When the console sits behind `tailscale serve`, require an allowlisted `Tailscale-User-Login` header and reject requests that lack it. Validate `Host` against the configured allowlist. Validate `Origin` on state-changing requests. Use a CSRF token for those requests. Do not add permissive CORS.
+When the console sits behind `tailscale serve`, require an allowlisted `Tailscale-User-Login` header and reject requests that lack it. A tagged node may omit that header when the Studio itself opens the serve URL. An optional, off-by-default `auth.allowHostDevice` list may then accept the request only when the last `X-Forwarded-For` address is one of the Studio's own Tailscale IPs and `Host` is the configured `.ts.net` name. Never allow another device without a login. Validate `Host` against the configured allowlist. Validate `Origin` on state-changing requests. Use a CSRF token for those requests. Do not add permissive CORS.
 
 ## Secrets and logs
 

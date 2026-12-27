@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { isLoopback } from "./bind.js";
+import { isLoopback, isTailscaleAddress, isTsNetHost } from "./bind.js";
 
 const CSRF_COOKIE = "studio_csrf";
 
@@ -75,12 +75,78 @@ export function tailscaleLogin(req, config) {
   return String(req.headers["tailscale-user-login"] || "").trim();
 }
 
+export function normalizeIp(value) {
+  let ip = String(value || "").trim().toLowerCase();
+  if (!ip) return "";
+  if (ip.startsWith("[")) {
+    const end = ip.indexOf("]");
+    ip = end === -1 ? ip.slice(1) : ip.slice(1, end);
+  } else if (/^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(ip)) {
+    ip = ip.replace(/:\d+$/, "");
+  }
+  if (ip.startsWith("::ffff:")) ip = ip.slice(7);
+  return ip;
+}
+
+export function lastForwardedFor(req) {
+  const raw = String(req.headers["x-forwarded-for"] || "");
+  const parts = raw.split(",").map((item) => item.trim()).filter(Boolean);
+  if (!parts.length) return "";
+  return normalizeIp(parts[parts.length - 1]);
+}
+
+export function hostDeviceIps(config) {
+  const value = config.auth?.allowHostDevice;
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => normalizeIp(item)).filter(Boolean);
+}
+
+export function configuredTsNetHosts(config) {
+  return (config.allowedHosts || [])
+    .map((item) => String(item).toLowerCase().replace(/:\d+$/, "").replace(/^\[|\]$/g, ""))
+    .filter((item) => isTsNetHost(item));
+}
+
+export function hostDeviceAllowed(req, config) {
+  if (!isLoopback(config.bind)) return false;
+  const allowedIps = hostDeviceIps(config);
+  if (!allowedIps.length) return false;
+  if (tailscaleLogin(req, config)) return false;
+  const hostname = requestHostname(req);
+  if (!isTsNetHost(hostname) || !configuredTsNetHosts(config).includes(hostname)) return false;
+  const clientIp = lastForwardedFor(req);
+  if (!clientIp || !isTailscaleAddress(clientIp)) return false;
+  return allowedIps.includes(clientIp);
+}
+
 export function loginAllowed(req, config) {
   if (config.demo) return viewerIsLoopback(req);
   if (!config.auth?.requireTailscaleLogin) return false;
   const login = tailscaleLogin(req, config).toLowerCase();
-  if (!login) return false;
-  return (config.auth.allowedLogins || []).some((item) => String(item).toLowerCase() === login);
+  if (login) {
+    return (config.auth.allowedLogins || []).some((item) => String(item).toLowerCase() === login);
+  }
+  return hostDeviceAllowed(req, config);
+}
+
+export function loginDeniedMessage() {
+  return "Tailscale login required. Opening this console on the Studio itself through tailscale serve needs auth.allowHostDevice set to the Studio's own Tailscale IPs.";
+}
+
+export function loginDeniedPage() {
+  return `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Studio Console</title>
+  </head>
+  <body>
+    <h1>Tailscale login required</h1>
+    <p>This console only accepts requests that include an allowlisted Tailscale login.</p>
+    <p>The Mac Studio is a tagged Tailscale node, so opening the tailscale serve URL on the Studio itself does not send a Tailscale-User-Login header. To allow that host device, set <code>auth.allowHostDevice</code> in <code>config.local.json</code> to the Studio's own Tailscale IPs. Other devices still need a login.</p>
+  </body>
+</html>`;
 }
 
 export function isMutation(method) {
