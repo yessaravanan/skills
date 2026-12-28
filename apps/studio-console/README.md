@@ -25,7 +25,7 @@ cp config.example.json config.local.json
 ```
 
 2. Set `allowedHosts` to `127.0.0.1:8792`, `localhost:8792`, and the Studio's MagicDNS name if you will use `tailscale serve`.
-3. Point `lmStudio.baseUrl`, LiteRT-LM, and service probe URLs at the ports those tools actually use. Probe URLs must stay on loopback or a Tailscale address. Browser Open links may also use the Studio `.ts.net` name. Loopback Open links are offered only when the console itself is opened on the Mac.
+3. Point `lmStudio.baseUrl`, LiteRT-LM, and service probe URLs at the ports those tools actually use. Probe URLs must stay on loopback or a Tailscale address. If a local service returns 421 unless the Host header is its tailnet name, set optional `probeHost` to a placeholder such as `studio.example.ts.net:8788`. The probe still connects to the loopback or Tailscale `probeUrl`; only the Host header changes. Browser Open links may also use the Studio `.ts.net` name. Loopback Open links are offered only when the console itself is opened on the Mac.
 4. Leave `actions.enabled` false until you are ready to allow a named launchd restart or an `lms` load/unload.
 5. Start the server:
 
@@ -55,7 +55,22 @@ A tagged Tailscale node does not send `Tailscale-User-Login` when someone opens 
 
 `tailscale serve` stays on the tailnet. Do not enable Funnel, and do not bind this app to `0.0.0.0` or `::`.
 
-The console does not install a launch agent. Start it yourself, or add a launch agent later if you want it to stay up.
+## Start at login
+
+The console does not install itself. To keep it running after login, copy `deploy/local.studio-console.plist.example` to `~/Library/LaunchAgents/local.studio-console.plist` and replace the placeholders:
+
+- `/opt/homebrew/bin/node` if Node lives somewhere else
+- `/absolute/path/to/apps/studio-console/server.js`
+- `/absolute/path/to/apps/studio-console` for `WorkingDirectory`
+- `/absolute/path/to/studio-console.log` for stdout and stderr
+
+The template sets `RunAtLoad` and `KeepAlive`, waits 30 seconds between restarts, and uses umask 63. Then load it:
+
+```bash
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.studio-console.plist
+```
+
+Stop it with `launchctl bootout gui/$(id -u)/local.studio-console`. Keep `config.local.json` in the working directory. Do not put Tailscale logins or other private values in the plist.
 
 ## Chat keys
 

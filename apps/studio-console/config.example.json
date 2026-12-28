@@ -40,7 +40,11 @@
     "nemotron-labs-cascade-3-30b-a3b": "moe",
     "gemma-4-e2b": "dense",
     "gemma-4-e4b": "dense",
-    "qwen3.5-9b": "dense"
+    "qwen3.5-9b": "dense",
+    "muse-glimmer-1.5-30b-mlx": "dense",
+    "inkling-2-mini-mlx": "moe",
+    "glm-ocr": "dense",
+    "text-embedding-nomic-embed-text-v1.5": "dense"
   },
   "services": [
     {
@@ -93,6 +97,15 @@
       "probeUrl": "http://127.0.0.1:8765/health",
       "openUrl": "https://studio.example.ts.net:8765",
       "localOnly": false
+    },
+    {
+      "id": "homebase",
+      "name": "Homebase",
+      "probeUrl": "http://127.0.0.1:8788/",
+      "probeHost": "studio.example.ts.net:8788",
+      "openUrl": null,
+      "localOnly": true,
+      "note": "Optional probeHost sends this Host header. Use it when the service rejects the loopback Host."
     }
   ],
   "actions": {

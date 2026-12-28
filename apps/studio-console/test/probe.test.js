@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { fetchJson } from "../lib/http.js";
+import { fetchJson, normalizeProbeHost, probeFetch } from "../lib/http.js";
 import { probeServices } from "../lib/inventory.js";
+import { loadConfig } from "../lib/config.js";
 
 function listen(handler) {
   const server = http.createServer(handler);
@@ -64,6 +65,52 @@ test("probes still treat 404 as down", async () => {
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test("probeHost is sent on the probe and 403 counts as up", async () => {
+  const server = await listen((req, res) => {
+    if (req.headers.host === "studio.example.ts.net:8788") {
+      res.writeHead(403);
+      res.end();
+      return;
+    }
+    res.writeHead(421);
+    res.end();
+  });
+  const { port } = server.address();
+  try {
+    const bare = await probeFetch(`http://127.0.0.1:${port}/`);
+    assert.equal(bare.status, 421);
+    const withoutHost = await probeServices({
+      demo: false,
+      services: [{ id: "homebase", name: "Homebase", probeUrl: `http://127.0.0.1:${port}/`, openUrl: null }],
+    });
+    assert.equal(withoutHost[0].status, "down");
+    const hosted = await probeServices({
+      demo: false,
+      services: [{
+        id: "homebase",
+        name: "Homebase",
+        probeUrl: `http://127.0.0.1:${port}/`,
+        probeHost: "studio.example.ts.net:8788",
+        openUrl: null,
+      }],
+    });
+    assert.equal(hosted[0].status, "up");
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("probeHost rejects CR and LF", () => {
+  assert.throws(() => normalizeProbeHost("studio.example.ts.net\r\nX-Injected: yes"), /CR or LF/);
+  assert.equal(normalizeProbeHost("studio.example.ts.net:8788"), "studio.example.ts.net:8788");
+});
+
+test("example config accepts the placeholder probeHost", async () => {
+  const config = await loadConfig({ demo: true });
+  const homebase = config.services.find((service) => service.id === "homebase");
+  assert.equal(homebase?.probeHost, "studio.example.ts.net:8788");
 });
 
 test("non-probe fetches still refuse redirects", async () => {

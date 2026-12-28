@@ -1,4 +1,4 @@
-import { fetchJson } from "./http.js";
+import { fetchJson, probeFetch } from "./http.js";
 import { decorateModel } from "./models.js";
 import { demoModels, demoServices } from "./demo.js";
 import { isLoopbackUrl } from "./bind.js";
@@ -87,7 +87,7 @@ export async function probeServices(config, { viewerLoopback = true } = {}) {
       let status = "down";
       try {
         if (service.probeUrl) {
-          const result = await fetchJson(service.probeUrl, { timeoutMs: 1800, allowRedirect: true });
+          const result = await probeFetch(service.probeUrl, { timeoutMs: 1800, probeHost: service.probeHost || "" });
           status = probeStatusUp(result.status) ? "up" : "down";
         }
       } catch {

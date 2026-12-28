@@ -5,6 +5,7 @@ import { normalizeStats, normalizeTs, roundNumber } from "../lib/units.js";
 import { assertSafeOpenUrl } from "../lib/bind.js";
 import { parseCookies } from "../lib/security.js";
 import { decorateModel, labelArchitecture } from "../lib/models.js";
+import { normalizeThermal } from "../lib/metrics.js";
 
 test("missing readings stay null instead of becoming zero", () => {
   assert.equal(roundNumber(null), null);
@@ -65,6 +66,21 @@ test("open URLs may use .ts.net names", () => {
 
 test("malformed cookies do not throw", () => {
   assert.equal(parseCookies("studio_csrf=%E0%A4%A").studio_csrf, "");
+});
+
+test("Studio Monitor thermal notes become a short clean line", () => {
+  const quiet = normalizeThermal({
+    state: "Nominal",
+    detail: "Note: No thermal warning level has been recordedNote: No performance warning level has been recordedNote: No CPU power status has been recorded",
+  });
+  assert.equal(quiet.detail, "No thermal warning recorded");
+  const raw = normalizeThermal('{"state":"Nominal","detail":"Note: No thermal warning level has been recordedNote: No performance warning level has been recordedNote: No CPU power status has been recorded"}');
+  assert.equal(raw.detail, "No thermal warning recorded");
+  const warned = normalizeThermal({
+    state: "Serious",
+    detail: "Note: Thermal warning level has been recordedNote: No performance warning level has been recordedNote: CPU power status has been recorded",
+  });
+  assert.equal(warned.detail, "Thermal warning level has been recorded · CPU power status has been recorded");
 });
 
 test("default map labels the Studio models and unknown gemma stays Unknown", () => {

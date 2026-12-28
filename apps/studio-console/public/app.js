@@ -473,10 +473,18 @@ function renderServices() {
   `).join("");
 }
 
+function isEmbeddingModel(model) {
+  if (model?.embedding) return true;
+  const type = String(model?.type || "").trim().toLowerCase();
+  const id = String(model?.id || model?.name || "").trim().toLowerCase();
+  const stem = id.split("/").pop();
+  return type === "embeddings" || type === "embedding" || id.startsWith("text-embedding") || stem.startsWith("text-embedding");
+}
+
 function currentModels() {
   const provider = $("chat-provider").value;
-  if (provider === "omniroute") return state.omniModels;
-  return state.models.filter((model) => model.source === provider);
+  const models = provider === "omniroute" ? state.omniModels : state.models.filter((model) => model.source === provider);
+  return models.filter((model) => !isEmbeddingModel(model));
 }
 
 function modelOptionLabel(model) {

@@ -228,12 +228,54 @@ async function collectLocal() {
   return stats;
 }
 
+export function normalizeThermal(thermal) {
+  if (thermal == null || thermal === "") return { state: "unknown", detail: "Thermal state unavailable" };
+  let source = thermal;
+  if (typeof source === "string") {
+    const text = source.trim();
+    if (text.startsWith("{")) {
+      try {
+        source = JSON.parse(text);
+      } catch {
+        source = { state: "unknown", detail: text };
+      }
+    } else {
+      source = { state: "unknown", detail: text };
+    }
+  }
+  let state = String(source.state || "unknown");
+  let detail = source.detail == null ? "" : String(source.detail);
+  if (detail.trim().startsWith("{")) {
+    try {
+      const parsed = JSON.parse(detail);
+      if (parsed && typeof parsed === "object") {
+        state = String(parsed.state || state);
+        detail = parsed.detail == null ? detail : String(parsed.detail);
+      }
+    } catch {
+      // Keep the original detail text.
+    }
+  }
+  const notes = detail
+    .split(/Note:\s*/i)
+    .map((item) => item.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  const warnings = notes.filter((item) => !/^no .+\brecorded\.?$/i.test(item));
+  const cleanState = state.trim() || "unknown";
+  if (!warnings.length) {
+    return { state: cleanState, detail: "No thermal warning recorded" };
+  }
+  return { state: cleanState, detail: warnings.join(" · ") };
+}
+
 async function collectFresh(config) {
   if (config.demo) return demoStats();
   if (config.studioMonitor?.enabled) {
     try {
       const result = await fetchJson(`${config.studioMonitor.baseUrl.replace(/\/$/, "")}/api/stats`);
-      if (result.ok && result.body) return { ...result.body, demo: false, source: "studio-monitor" };
+      if (result.ok && result.body) {
+        return { ...result.body, thermal: normalizeThermal(result.body.thermal), demo: false, source: "studio-monitor" };
+      }
     } catch {
       // Fall through to local collectors.
     }
@@ -260,6 +302,7 @@ export async function collectStats(config, { viewer = false } = {}) {
   inflight = collectFresh(config)
     .then((raw) => {
       const stats = normalizeStats(raw);
+      stats.thermal = normalizeThermal(stats.thermal);
       cache = stats;
       pushHistory(stats);
       return stats;

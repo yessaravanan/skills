@@ -1,4 +1,41 @@
+import http from "node:http";
+import https from "node:https";
 import { assertSafeUpstream } from "./bind.js";
+
+export function normalizeProbeHost(value) {
+  if (value == null || value === "") return "";
+  const host = String(value);
+  if (/[\r\n]/.test(host)) throw new Error("probeHost must not contain CR or LF");
+  const trimmed = host.trim();
+  if (!trimmed) return "";
+  if (/[\0\s]/.test(trimmed) || trimmed.length > 253) throw new Error("probeHost is invalid");
+  return trimmed;
+}
+
+export function probeFetch(urlString, { timeoutMs = 1800, probeHost = "" } = {}) {
+  const url = assertSafeUpstream(urlString);
+  const hostHeader = normalizeProbeHost(probeHost);
+  const transport = url.protocol === "https:" ? https : http;
+  return new Promise((resolve, reject) => {
+    const request = transport.request(
+      url,
+      {
+        method: "GET",
+        headers: hostHeader ? { Host: hostHeader } : {},
+        timeout: timeoutMs,
+      },
+      (response) => {
+        response.resume();
+        resolve({ status: response.statusCode || 0 });
+      },
+    );
+    request.on("timeout", () => {
+      request.destroy(new Error("Probe timed out"));
+    });
+    request.on("error", reject);
+    request.end();
+  });
+}
 
 function rejectRedirect(response) {
   if (response.status >= 300 && response.status < 400) {

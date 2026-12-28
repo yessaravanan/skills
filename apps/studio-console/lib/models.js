@@ -5,6 +5,17 @@ export const DEFAULT_ARCH_MAP = {
   "gemma-4-e2b": "dense",
   "gemma-4-e4b": "dense",
   "qwen3.5-9b": "dense",
+  "muse-glimmer-1.5-30b-mlx": "dense",
+  "inkling-2-mini-mlx": "moe",
+  "glm-ocr": "dense",
+  "text-embedding-nomic-embed-text-v1.5": "dense",
+};
+
+const KNOWN_LMSTUDIO_ARCH = {
+  muse_glimmer: "dense",
+  inkling2_loop: "moe",
+  glm_ocr: "dense",
+  "nomic-bert": "dense",
 };
 
 const MOE_PATTERNS = [
@@ -50,10 +61,19 @@ export function labelArchitecture(model, archMap = {}) {
     const stemMapped = lookupMap(merged, stem);
     if (stemMapped) return stemMapped;
   }
+  const arch = String(model?.arch || "").trim().toLowerCase();
+  if (KNOWN_LMSTUDIO_ARCH[arch]) return KNOWN_LMSTUDIO_ARCH[arch];
   const haystack = keys.join(" ");
   if (MOE_PATTERNS.some((pattern) => pattern.test(haystack))) return "moe";
   if (DENSE_PATTERNS.some((pattern) => pattern.test(haystack))) return "dense";
   return "unknown";
+}
+
+export function isEmbeddingModel(model) {
+  const type = String(model?.type || "").trim().toLowerCase();
+  const id = String(model?.id || model?.name || "").trim().toLowerCase();
+  const stem = id.split("/").pop();
+  return type === "embeddings" || type === "embedding" || id.startsWith("text-embedding") || stem.startsWith("text-embedding");
 }
 
 export function architectureLabel(arch) {
@@ -97,5 +117,6 @@ export function decorateModel(raw, source, archMap, { listedAsLoaded = false } =
   decorated.architecture = labelArchitecture({ ...raw, id, name }, archMap);
   decorated.architectureLabel = architectureLabel(decorated.architecture);
   decorated.family = modelFamily(id, name);
+  decorated.embedding = isEmbeddingModel({ ...raw, id, name, type: decorated.type });
   return decorated;
 }

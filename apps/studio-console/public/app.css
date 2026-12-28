@@ -91,6 +91,7 @@ h3 { font-size: 1rem; }
   font-weight: 650;
   font-size: 11px;
 }
+.demo[hidden] + #theme-toggle { margin-left: auto; }
 .rail { display: none; }
 
 .icon-btn, .nav-btn, .ghost, .primary, .seg button, .send-btn, .meter, .stat, .tile, .disk, .row, .service-main {
@@ -459,6 +460,7 @@ html[data-theme="dark"] .msg.user .bubble { background: #4a3428; }
   .title-short { display: inline; }
   .mark { width: 34px; height: 34px; }
   .demo { margin-left: 0; }
+  .demo[hidden] + #theme-toggle { margin-left: 0; }
   .hero-card { grid-template-columns: 1fr; padding: 14px; }
   .studio-render { max-height: 180px; }
   .clay { width: 78px; height: 78px; }
@@ -486,8 +488,13 @@ html[data-theme="dark"] .msg.user .bubble { background: #4a3428; }
   .chat-head h2 { grid-column: 1; grid-row: 1; }
   #new-chat { grid-column: 2; grid-row: 1; }
   .chat-picks { grid-column: 1 / -1; grid-row: 2; width: 100%; }
-  #chat-provider { flex: 0 1 38%; }
-  #chat-model { flex: 1 1 auto; }
+  #chat-provider {
+    flex: 0 0 auto;
+    width: max-content;
+    min-width: 8.75rem;
+    max-width: 46%;
+  }
+  #chat-model { flex: 1 1 auto; min-width: 0; }
   .sheet { max-width: none; width: 100%; margin: auto 0 0; }
   .sheet-card { border-radius: 28px 28px 0 0; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
   .sheet.expanding .sheet-card { animation: sheet-up 220ms ease; }

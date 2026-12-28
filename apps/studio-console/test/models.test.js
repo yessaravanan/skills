@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { architectureLabel, decorateModel, labelArchitecture, modelFamily } from "../lib/models.js";
+import { architectureLabel, decorateModel, isEmbeddingModel, labelArchitecture, modelFamily } from "../lib/models.js";
 
 test("configurable map wins over heuristics", () => {
   assert.equal(labelArchitecture({ id: "custom-one" }, { "custom-one": "dense" }), "dense");
@@ -25,6 +25,21 @@ test("decorateModel always exposes a visible architecture label", () => {
   assert.equal(model.architectureLabel, "Unknown");
   assert.equal(model.state, "loaded");
   assert.equal(model.family, null);
+});
+
+test("known live models and LM Studio arch fallbacks get architecture labels", () => {
+  assert.equal(labelArchitecture({ id: "muse-glimmer-1.5-30b-mlx" }), "dense");
+  assert.equal(labelArchitecture({ id: "inkling-2-mini-mlx" }), "moe");
+  assert.equal(labelArchitecture({ id: "glm-ocr" }), "dense");
+  assert.equal(labelArchitecture({ id: "text-embedding-nomic-embed-text-v1.5" }), "dense");
+  assert.equal(labelArchitecture({ id: "local-muse", arch: "muse_glimmer" }), "dense");
+  assert.equal(labelArchitecture({ id: "local-inkling", arch: "inkling2_loop" }), "moe");
+  assert.equal(labelArchitecture({ id: "local-ocr", arch: "glm_ocr" }), "dense");
+  assert.equal(labelArchitecture({ id: "local-embed", arch: "nomic-bert" }), "dense");
+  assert.equal(labelArchitecture({ id: "muse-glimmer-1.5-30b-mlx", arch: "muse_glimmer" }, { "muse-glimmer-1.5-30b-mlx": "moe" }), "moe");
+  assert.equal(decorateModel({ id: "glm-ocr", arch: "glm_ocr" }, "lmstudio", {}).architectureLabel, "Dense");
+  assert.equal(isEmbeddingModel({ id: "text-embedding-nomic-embed-text-v1.5", type: "embeddings" }), true);
+  assert.equal(isEmbeddingModel({ id: "gpt-oss-20b", type: "llm" }), false);
 });
 
 test("model family matching is case-insensitive and accepts publisher prefixes", () => {

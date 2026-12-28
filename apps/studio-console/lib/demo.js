@@ -51,6 +51,20 @@ const MODELS = [
     architectureLabel: "Unknown",
     family: null,
   },
+  {
+    id: "text-embedding-nomic-embed-text-v1.5",
+    name: "text-embedding-nomic-embed-text-v1.5",
+    source: "lmstudio",
+    type: "embeddings",
+    quantization: "Q4_K_M",
+    state: "not-loaded",
+    maxContext: 2048,
+    sizeGb: 0.3,
+    architecture: "dense",
+    architectureLabel: "Dense",
+    family: null,
+    embedding: true,
+  },
 ];
 
 function wave(base, spread, t, phase) {

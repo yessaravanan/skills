@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertSafeBind, assertSafeOpenUrl, assertSafeUpstream, isLoopback, isTailscaleAddress } from "./bind.js";
+import { normalizeProbeHost } from "./http.js";
 import { DEFAULT_ARCH_MAP } from "./models.js";
 
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -29,6 +30,7 @@ function validateUrls(config) {
   for (const service of config.services || []) {
     if (service.probeUrl) upstreams.push(service.probeUrl);
     if (service.openUrl) assertSafeOpenUrl(service.openUrl);
+    if (service.probeHost != null && service.probeHost !== "") service.probeHost = normalizeProbeHost(service.probeHost);
   }
   for (const url of upstreams) assertSafeUpstream(url);
 }
