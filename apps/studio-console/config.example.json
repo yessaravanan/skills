@@ -1,0 +1,123 @@
+{
+  "bind": "127.0.0.1",
+  "port": 8792,
+  "demo": false,
+  "auth": {
+    "requireTailscaleLogin": true,
+    "allowedLogins": ["user@example.com"],
+    "allowHostDevice": []
+  },
+  "allowedHosts": [
+    "127.0.0.1:8792",
+    "localhost:8792",
+    "studio.example.ts.net"
+  ],
+  "studioMonitor": {
+    "enabled": false,
+    "baseUrl": "http://127.0.0.1:8787"
+  },
+  "lmStudio": {
+    "enabled": true,
+    "baseUrl": "http://127.0.0.1:1234"
+  },
+  "openaiServers": [
+    {
+      "id": "litert",
+      "name": "LiteRT-LM",
+      "baseUrl": "http://127.0.0.1:9379",
+      "chat": true,
+      "treatListedAsLoaded": true
+    }
+  ],
+  "omniroute": {
+    "enabled": false,
+    "name": "OmniRoute",
+    "baseUrl": "http://127.0.0.1:8000"
+  },
+  "modelArchMap": {
+    "gpt-oss-20b": "moe",
+    "gemma-4-26b-a4b": "moe",
+    "nemotron-labs-cascade-3-30b-a3b": "moe",
+    "gemma-4-e2b": "dense",
+    "gemma-4-e4b": "dense",
+    "qwen3.5-9b": "dense",
+    "muse-glimmer-1.5-30b-mlx": "dense",
+    "inkling-2-mini-mlx": "moe",
+    "glm-ocr": "dense",
+    "text-embedding-nomic-embed-text-v1.5": "dense"
+  },
+  "services": [
+    {
+      "id": "lmstudio",
+      "name": "LM Studio",
+      "probeUrl": "http://127.0.0.1:1234/api/v0/models",
+      "openUrl": "http://127.0.0.1:1234",
+      "localOnly": false
+    },
+    {
+      "id": "omniroute",
+      "name": "OmniRoute",
+      "probeUrl": "http://127.0.0.1:8000/v1/models",
+      "openUrl": "https://studio.example.ts.net:8000",
+      "localOnly": false
+    },
+    {
+      "id": "switchboard",
+      "name": "Switchboard",
+      "probeUrl": "http://127.0.0.1:8780/",
+      "openUrl": "https://studio.example.ts.net:8780",
+      "localOnly": false
+    },
+    {
+      "id": "hermes",
+      "name": "Hermes",
+      "probeUrl": "http://127.0.0.1:8642/",
+      "openUrl": null,
+      "localOnly": true,
+      "note": "Local only. This console does not proxy or expose Hermes."
+    },
+    {
+      "id": "litert",
+      "name": "LiteRT-LM",
+      "probeUrl": "http://127.0.0.1:9379/v1/models",
+      "openUrl": null,
+      "localOnly": true,
+      "note": "OpenAI-compatible local server. Chat uses this endpoint when it is reachable."
+    },
+    {
+      "id": "studio-monitor",
+      "name": "Studio Monitor",
+      "probeUrl": "http://127.0.0.1:8787/api/stats",
+      "openUrl": "http://127.0.0.1:8787",
+      "localOnly": false
+    },
+    {
+      "id": "learnharness",
+      "name": "LearnHarness",
+      "probeUrl": "http://127.0.0.1:8765/health",
+      "openUrl": "https://studio.example.ts.net:8765",
+      "localOnly": false
+    },
+    {
+      "id": "homebase",
+      "name": "Homebase",
+      "probeUrl": "http://127.0.0.1:8788/",
+      "probeHost": "studio.example.ts.net:8788",
+      "openUrl": null,
+      "localOnly": true,
+      "note": "Optional probeHost sends this Host header. Use it when the service rejects the loopback Host."
+    }
+  ],
+  "actions": {
+    "enabled": false,
+    "lmsBinary": "",
+    "launchdAgents": [
+      {
+        "id": "lmstudio-agent",
+        "label": "com.example.lmstudio",
+        "title": "Restart LM Studio agent"
+      }
+    ],
+    "lmStudioModels": true
+  }
+}

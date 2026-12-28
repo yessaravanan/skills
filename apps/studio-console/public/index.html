@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Studio Console</title>
+    <link rel="icon" href="/art/mac-studio.webp" type="image/webp">
+    <link rel="stylesheet" href="/app.css">
+  </head>
+  <body>
+    <svg class="sprite" aria-hidden="true">
+      <symbol id="i-health" viewBox="0 0 24 24"><path d="M4 13h3l2-6 3 12 2-8h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-models" viewBox="0 0 24 24"><path d="M12 3 4.5 7.2v9.6L12 21l7.5-4.2V7.2L12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 12 4.5 7.2M12 12l7.5-4.8M12 12v9" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+      <symbol id="i-services" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="4" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="13" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="13" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+      <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6A2.5 2.5 0 0 1 16.5 15H11l-4 4v-4H7.5A2.5 2.5 0 0 1 5 12.5v-6Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+      <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+      <symbol id="i-gpu" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 17v3M12 17v3M17 17v3M8 12h3M14 10.5v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+      <symbol id="i-memory" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 8V6M12 8V6M17 8V6M7 18v-2M12 18v-2M17 18v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+      <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 8h11l-3-3M17 16H6l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-net" viewBox="0 0 24 24"><path d="M12 19v-6M8 16.5a5.5 5.5 0 0 1 8 0M5 13.5a9.5 9.5 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="20" r="1.2" fill="currentColor"/></symbol>
+      <symbol id="i-thermal" viewBox="0 0 24 24"><path d="M10 13.5V6a2 2 0 1 1 4 0v7.5a3.5 3.5 0 1 1-4 0Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 15.5v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+      <symbol id="i-uptime" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v4.5l3 1.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+      <symbol id="i-disk" viewBox="0 0 24 24"><ellipse cx="12" cy="7" rx="7" ry="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 7v10c0 1.7 3.1 3 7 3s7-1.3 7-3V7" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M18 6l-1.4 1.4M7.4 16.6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M16.5 13.5A6.5 6.5 0 0 1 10 5.2 7 7 0 1 0 18.8 14a6.4 6.4 0 0 1-2.3-.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h12M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+      <symbol id="i-open" viewBox="0 0 24 24"><path d="M10 6H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-3M13 5h6v6M11 13l8-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-model" viewBox="0 0 24 24"><path d="M12 4 5 8v8l7 4 7-4V8l-7-4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></symbol>
+    </svg>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="shell">
+      <header class="top">
+        <img class="mark" src="/art/mac-studio.webp" alt="">
+        <div class="brand">
+          <p class="eyebrow">Mac Studio</p>
+          <h1><span class="title-full">Studio Console</span><span class="title-short">Console</span></h1>
+        </div>
+        <p id="demo-banner" class="demo" hidden>Sample data</p>
+        <button type="button" id="theme-toggle" class="icon-btn" aria-label="Switch theme">
+          <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+          <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+        </button>
+      </header>
+
+      <nav class="rail" aria-label="Console sections">
+        <button type="button" data-view="health" class="nav-btn is-active"><svg class="icon" aria-hidden="true"><use href="#i-health"></use></svg><span>Health</span></button>
+        <button type="button" data-view="models" class="nav-btn"><svg class="icon" aria-hidden="true"><use href="#i-models"></use></svg><span>Models</span></button>
+        <button type="button" data-view="services" class="nav-btn"><svg class="icon" aria-hidden="true"><use href="#i-services"></use></svg><span>Services</span></button>
+        <button type="button" data-view="chat" class="nav-btn"><svg class="icon" aria-hidden="true"><use href="#i-chat"></use></svg><span>Chat</span></button>
+      </nav>
+
+      <main id="main">
+        <section id="view-health" class="view is-active" aria-labelledby="health-title">
+          <div class="section-head">
+            <h2 id="health-title">Hardware health</h2>
+            <p id="health-age" class="muted">Waiting for the first sample</p>
+          </div>
+          <article class="hero-card">
+            <img class="studio-render" src="/art/mac-studio.webp" alt="Mac Studio">
+            <div class="hero-meters" id="hero-meters"></div>
+          </article>
+          <div id="stat-strip" class="stat-strip"></div>
+          <div class="chart-grid">
+            <article class="panel">
+              <div class="panel-head">
+                <h3>CPU and GPU</h3>
+                <div class="seg" role="group" aria-label="Compute series">
+                  <button type="button" data-series="cpu" class="is-on">CPU</button>
+                  <button type="button" data-series="gpu" class="is-on">GPU</button>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="chart-compute" width="640" height="220" tabindex="0" aria-label="CPU and GPU history"></canvas>
+                <div id="chart-compute-tip" class="chart-tip" hidden></div>
+              </div>
+              <p class="legend"><span class="swatch cpu"></span>CPU <span class="swatch gpu"></span>GPU</p>
+              <p id="chart-compute-readout" class="muted">Use arrow keys or the pointer to read a sample.</p>
+            </article>
+            <article class="panel">
+              <div class="panel-head">
+                <h3>Memory and swap</h3>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="chart-memory" width="640" height="220" tabindex="0" aria-label="Memory and swap history"></canvas>
+                <div id="chart-memory-tip" class="chart-tip" hidden></div>
+              </div>
+              <p class="legend"><span class="swatch mem"></span>Memory % <span class="swatch swap"></span>Swap</p>
+              <p id="chart-memory-readout" class="muted">Used memory and swap over the recent window.</p>
+            </article>
+          </div>
+          <div class="split">
+            <article class="panel">
+              <h3>Disks</h3>
+              <div id="disk-list" class="stack"></div>
+            </article>
+            <article class="panel">
+              <h3>Loaded models</h3>
+              <div id="loaded-list" class="stack"></div>
+            </article>
+          </div>
+        </section>
+
+        <section id="view-models" class="view" hidden aria-labelledby="models-title">
+          <div class="section-head">
+            <h2 id="models-title">Local models</h2>
+            <p class="muted">Each model is labelled MoE, Dense, or Unknown.</p>
+          </div>
+          <div id="model-grid" class="tile-grid"></div>
+        </section>
+
+        <section id="view-services" class="view" hidden aria-labelledby="services-title">
+          <div class="section-head">
+            <h2 id="services-title">AI services</h2>
+            <p class="muted">Probes stay on loopback or Tailscale. Hermes is never proxied.</p>
+          </div>
+          <div id="service-grid" class="tile-grid"></div>
+          <article class="panel">
+            <h3>Management</h3>
+            <p id="action-note" class="muted">Actions stay off until local config enables them.</p>
+            <p id="action-error" class="error" hidden></p>
+            <div id="action-list" class="stack"></div>
+          </article>
+        </section>
+
+        <section id="view-chat" class="view chat-view" hidden aria-labelledby="chat-title">
+          <div class="chat-head">
+            <h2 id="chat-title">Chat</h2>
+            <div class="chat-picks">
+              <label class="sr" for="chat-provider">Provider</label>
+              <select id="chat-provider"></select>
+              <label class="sr" for="chat-model">Model</label>
+              <select id="chat-model"></select>
+              <span id="chat-arch" class="badge unknown" hidden>Unknown</span>
+            </div>
+            <button type="button" id="new-chat" class="icon-btn" aria-label="New chat">
+              <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
+            </button>
+          </div>
+          <label id="omni-key-wrap" class="omni-key" hidden>
+            OmniRoute key
+            <input id="omni-key" type="password" autocomplete="off" spellcheck="false">
+          </label>
+          <div id="transcript" class="transcript" tabindex="0" aria-live="polite"></div>
+          <form id="chat-form" class="composer">
+            <label class="sr" for="chat-input">Message</label>
+            <textarea id="chat-input" rows="1" placeholder="Ask a local model"></textarea>
+            <button type="button" id="stop-chat" class="icon-btn stop" hidden>Stop</button>
+            <button type="submit" class="send-btn" aria-label="Send">
+              <svg class="icon" aria-hidden="true"><use href="#i-send"></use></svg>
+            </button>
+          </form>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="detail" class="sheet">
+      <div class="sheet-card">
+        <button type="button" class="ghost close" id="detail-close">Close</button>
+        <div id="detail-body"></div>
+      </div>
+    </dialog>
+
+    <dialog id="confirm" class="sheet">
+      <form method="dialog" class="sheet-card">
+        <h2>Confirm action</h2>
+        <p id="confirm-copy"></p>
+        <div class="composer-actions">
+          <button value="cancel" class="ghost">Cancel</button>
+          <button value="ok" class="primary">Confirm</button>
+        </div>
+      </form>
+    </dialog>
+
+    <nav class="bottom-nav" aria-label="Console sections">
+      <button type="button" data-view="health" class="nav-btn is-active"><svg class="icon" aria-hidden="true"><use href="#i-health"></use></svg><span>Health</span></button>
+      <button type="button" data-view="models" class="nav-btn"><svg class="icon" aria-hidden="true"><use href="#i-models"></use></svg><span>Models</span></button>
+      <button type="button" data-view="services" class="nav-btn"><svg class="icon" aria-hidden="true"><use href="#i-services"></use></svg><span>Services</span></button>
+      <button type="button" data-view="chat" class="nav-btn"><svg class="icon" aria-hidden="true"><use href="#i-chat"></use></svg><span>Chat</span></button>
+    </nav>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

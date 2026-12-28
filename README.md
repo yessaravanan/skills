@@ -68,6 +68,7 @@ Open a guide for a copyable prompt, bundled tools, and related skills.
 | Skill | What it does | When to use it |
 | --- | --- | --- |
 | [`front-end`](skills/front-end/README.md) | Build native SwiftUI interfaces with Liquid Glass and transitions that follow the selected item. | You want to check how a screen looks and feels on iPhone and iPad. |
+| [`studio-front-end`](skills/studio-front-end/README.md) | Build a private Mac Studio web console for health, local models, services, and chat. | You want a tailnet-only control surface that works in phone and desktop browsers. |
 | [`research-then-build`](skills/research-then-build/README.md) | Check live sources, inspect upstream code, and run the same acceptance tests on two options. | You need to pick a stack, dependency, or major upgrade. |
 | [`repo-map`](skills/repo-map/README.md) | Find entry points, heavily imported files, and test commands. | You just opened an unfamiliar codebase. |
 | [`spec-check`](skills/spec-check/README.md) | Turn vague requirements into checks and flag missing failure paths. | A feature or design needs testable acceptance criteria. |
