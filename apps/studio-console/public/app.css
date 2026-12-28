@@ -160,6 +160,13 @@ main { margin-top: 18px; }
 }
 .meter span { color: var(--muted); font-weight: 650; }
 .meter strong { font-variant-numeric: tabular-nums; }
+.meter-detail {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  margin-top: -2px;
+}
 .meter-bar {
   grid-column: 1 / -1;
   height: 10px;
@@ -237,10 +244,23 @@ canvas { width: 100%; height: 220px; display: block; }
 .tint-dense { background: #eaf3ff; }
 .tint-unknown { background: #f3f1ee; }
 .tint-service { background: #f7f4ef; }
+.tint-gemma { background: #e8f1fd; }
+.tint-gpt-oss { background: #f2efeb; }
+.tint-qwen { background: #f2ebfa; }
+.tint-nemotron { background: #e8f5ec; }
+.tint-mistral { background: #fdeeee; }
+.tint-inkling { background: #e7f6f5; }
 html[data-theme="dark"] .tint-moe { background: #3a2c24; }
 html[data-theme="dark"] .tint-dense { background: #243140; }
 html[data-theme="dark"] .tint-unknown { background: #2d2a27; }
 html[data-theme="dark"] .tint-service { background: #2c2824; }
+html[data-theme="dark"] .tint-gemma { background: #223245; }
+html[data-theme="dark"] .tint-gpt-oss { background: #2c2825; }
+html[data-theme="dark"] .tint-qwen { background: #2f2338; }
+html[data-theme="dark"] .tint-nemotron { background: #1f3327; }
+html[data-theme="dark"] .tint-mistral { background: #3c2424; }
+html[data-theme="dark"] .tint-inkling { background: #1f3434; }
+#view-services .panel { margin-top: var(--space); }
 .service-tile { justify-items: stretch; }
 .service-main {
   display: grid;
@@ -449,6 +469,19 @@ html[data-theme="dark"] .msg.user .bubble { background: #4a3428; }
   .composer { position: sticky; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 2; }
   #view-models .section-head { gap: 4px; }
   #view-models .tile-grid { margin-top: 8px; }
+  #view-models .tile {
+    align-content: start;
+    grid-template-rows: 78px minmax(2.5em, auto) auto 1fr;
+    height: 100%;
+  }
+  #view-models .tile .clay { width: 78px; height: 78px; }
+  #view-models .tile h3 {
+    min-height: 2.5em;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+  }
+  #view-models .tile .meta { align-self: end; }
   .chat-head { display: grid; grid-template-columns: 1fr auto; align-items: center; }
   .chat-head h2 { grid-column: 1; grid-row: 1; }
   #new-chat { grid-column: 2; grid-row: 1; }

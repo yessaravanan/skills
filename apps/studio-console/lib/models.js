@@ -62,6 +62,23 @@ export function architectureLabel(arch) {
   return "Unknown";
 }
 
+const FAMILY_PATTERNS = [
+  ["gpt-oss", /(?:^|[^a-z0-9])gpt[-_ ]?oss(?:$|[^a-z])/i],
+  ["gemma", /(?:^|[^a-z0-9])gemma(?:$|[^a-z])/i],
+  ["qwen", /(?:^|[^a-z0-9])qwen/i],
+  ["nemotron", /(?:^|[^a-z0-9])nemotron/i],
+  ["mistral", /(?:^|[^a-z0-9])(?:mistral|mixtral)/i],
+  ["inkling", /(?:^|[^a-z0-9])inkling/i],
+];
+
+export function modelFamily(id = "", name = "") {
+  const haystack = `${id || ""} ${name || ""}`;
+  for (const [family, pattern] of FAMILY_PATTERNS) {
+    if (pattern.test(haystack)) return family;
+  }
+  return null;
+}
+
 export function decorateModel(raw, source, archMap, { listedAsLoaded = false } = {}) {
   const id = String(raw.id || raw.identifier || raw.model || raw.name || "unknown");
   const name = String(raw.model || raw.name || raw.id || id);
@@ -79,5 +96,6 @@ export function decorateModel(raw, source, archMap, { listedAsLoaded = false } =
   };
   decorated.architecture = labelArchitecture({ ...raw, id, name }, archMap);
   decorated.architectureLabel = architectureLabel(decorated.architecture);
+  decorated.family = modelFamily(id, name);
   return decorated;
 }

@@ -40,6 +40,8 @@ test("models always include an architecture label", async () => {
     for (const model of models) {
       assert.match(model.architectureLabel, /^(MoE|Dense|Unknown)$/);
     }
+    assert.equal(models.find((model) => model.id === "gpt-oss-20b")?.family, "gpt-oss");
+    assert.equal(models.find((model) => model.id === "gemma-4-26b-a4b")?.family, "gemma");
   });
 });
 

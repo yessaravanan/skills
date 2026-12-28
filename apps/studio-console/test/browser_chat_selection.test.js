@@ -30,9 +30,17 @@ test("chat provider and model survive a refresh", async (t) => {
     await page.waitForSelector("#chat-provider");
     await page.selectOption("#chat-provider", "litert");
     await page.waitForFunction(() => document.querySelector("#chat-model")?.value);
+    const closed = await page.$eval("#chat-model", (select) => ({
+      selected: select.selectedOptions[0]?.textContent || "",
+      badge: document.querySelector("#chat-arch")?.textContent || "",
+    }));
+    assert.doesNotMatch(closed.selected, / · (MoE|Dense|Unknown)$/);
+    assert.match(closed.badge, /^(MoE|Dense|Unknown)$/);
+    await page.focus("#chat-model");
     const labels = await page.$$eval("#chat-model option", (options) => options.map((option) => option.textContent));
     assert.ok(labels.length > 0);
     for (const label of labels) assert.match(label, / · (MoE|Dense|Unknown)$/);
+    await page.$eval("#chat-model", (select) => select.blur());
     const chosen = await page.inputValue("#chat-model");
     await page.waitForTimeout(4500);
     assert.equal(await page.inputValue("#chat-provider"), "litert");

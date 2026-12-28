@@ -7,11 +7,11 @@ The console should feel like a warm clay object tray: off-white ground, soft mat
 | Role | Treatment | Check |
 | --- | --- | --- |
 | Backdrop | Warm off-white field. Cards are matte, rounded, and lightly shadowed. | Neighbouring tiles can be tinted without losing contrast. |
-| Hero reading | Health opens with the Mac Studio render and CPU, GPU, and memory bars. | The readings stay readable beside the render on phone and desktop. |
+| Hero reading | Health opens with the Mac Studio render and CPU, GPU, and memory bars. Each bar keeps a compact detail line: core count, GPU memory in use, and used/total memory with pressure. | The readings stay readable beside the render on phone and desktop. |
 | Secondary reading | Swap, network, thermal, and uptime sit in a quieter strip. Uptime shows duration, not the current clock. | Opening a reading reveals the detail behind that number. |
-| Chart panel | Smooth series, gradient fills, a legend, and a hover tooltip. | CPU and GPU remain identifiable from the legend, not colour alone. |
+| Chart panel | Smooth series, gradient fills, a legend, and a hover tooltip. CPU, GPU, memory, and swap use the same colours as their legend swatches and hero bars. | CPU and GPU remain identifiable from the legend, not colour alone. |
 | Disk row | Name, free space, and a usage bar. | The bar width matches the reported percentage. |
-| Model tile | Clay icon for MoE, Dense, or Unknown, plus name, provider, context, quantization, and loaded state. | Unloaded models say Not loaded. |
+| Model tile | Clay icon chosen from the model family when the id or name matches Gemma, GPT-OSS, Qwen, Nemotron, Mistral, or Inkling, otherwise the MoE, Dense, or Unknown icon. The tile also shows name, provider, context, quantization, loaded state, and the MoE, Dense, or Unknown badge. | Unloaded models say Not loaded. The same family icon appears in the loaded models list. |
 | Service tile | Clay icon mapped by service id or name, status, and a visible Open control when a safe link exists. | Unknown services use the generic plug. Hermes has no Open link. |
 | Detail sheet | Quiet panel on desktop; bottom sheet on a phone. | Closing returns focus to the card that opened it. |
 | Chat canvas | Full-height transcript, compact provider and model controls, floating composer, icon send. | Stop appears only while a reply is generating. The phone tab bar does not cover Send. |

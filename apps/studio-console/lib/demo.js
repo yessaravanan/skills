@@ -10,6 +10,7 @@ const MODELS = [
     sizeGb: 12.4,
     architecture: "moe",
     architectureLabel: "MoE",
+    family: "gpt-oss",
   },
   {
     id: "gemma-4-26b-a4b",
@@ -22,6 +23,7 @@ const MODELS = [
     sizeGb: 16.2,
     architecture: "moe",
     architectureLabel: "MoE",
+    family: "gemma",
   },
   {
     id: "qwen3.5-9b",
@@ -34,6 +36,7 @@ const MODELS = [
     sizeGb: 5.4,
     architecture: "dense",
     architectureLabel: "Dense",
+    family: "qwen",
   },
   {
     id: "studio-experimental-local",
@@ -46,6 +49,7 @@ const MODELS = [
     sizeGb: 3.2,
     architecture: "unknown",
     architectureLabel: "Unknown",
+    family: null,
   },
 ];
 

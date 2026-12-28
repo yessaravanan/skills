@@ -36,10 +36,41 @@ function resolvedTheme() {
   return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
 
-function modelArt(architecture) {
+const FAMILY_PATTERNS = [
+  ["gpt-oss", /(?:^|[^a-z0-9])gpt[-_ ]?oss(?:$|[^a-z])/i],
+  ["gemma", /(?:^|[^a-z0-9])gemma(?:$|[^a-z])/i],
+  ["qwen", /(?:^|[^a-z0-9])qwen/i],
+  ["nemotron", /(?:^|[^a-z0-9])nemotron/i],
+  ["mistral", /(?:^|[^a-z0-9])(?:mistral|mixtral)/i],
+  ["inkling", /(?:^|[^a-z0-9])inkling/i],
+];
+
+function modelFamily(id = "", name = "") {
+  const haystack = `${id || ""} ${name || ""}`;
+  for (const [family, pattern] of FAMILY_PATTERNS) {
+    if (pattern.test(haystack)) return family;
+  }
+  return null;
+}
+
+function resolvedFamily(model) {
+  if (!model || typeof model !== "object") return null;
+  return model.family || modelFamily(model.id, model.name);
+}
+
+function modelArt(model) {
+  const family = resolvedFamily(model);
+  if (family) return `/art/${family}.webp`;
+  const architecture = model && typeof model === "object" ? model.architecture : model;
   if (architecture === "moe") return "/art/moe.webp";
   if (architecture === "dense") return "/art/dense.webp";
   return "/art/unknown.webp";
+}
+
+function modelTint(model) {
+  const family = resolvedFamily(model);
+  if (family) return `tint-${family}`;
+  return `tint-${model?.architecture || "unknown"}`;
 }
 
 function serviceArt(service) {
@@ -58,9 +89,9 @@ function clayIcon(src, alt) {
   return `<img class="clay" src="${escapeHtml(src)}" alt="${escapeHtml(alt)}">`;
 }
 
-function meter(id, label, value, pct, tone) {
+function meter(id, label, value, pct, tone, detail = "") {
   const width = Math.max(0, Math.min(100, Number(pct) || 0));
-  return `<button type="button" class="meter" data-metric="${escapeHtml(id)}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><span class="meter-bar ${escapeHtml(tone)}"><i data-used="${escapeHtml(String(width))}"></i></span></button>`;
+  return `<button type="button" class="meter" data-metric="${escapeHtml(id)}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong>${detail ? `<small class="meter-detail">${escapeHtml(detail)}</small>` : ""}<span class="meter-bar ${escapeHtml(tone)}"><i data-used="${escapeHtml(String(width))}"></i></span></button>`;
 }
 
 function providerLabel(source) {
@@ -213,9 +244,9 @@ function renderHealth() {
   $("hero-meters").innerHTML = `
     <p class="hero-kicker">Mac Studio</p>
     <p class="hero-status"><i></i>${s.demo ? "Sample" : "Online"}</p>
-    ${meter("cpu", "CPU", `${round(s.cpu?.busy)}%`, s.cpu?.busy, "cpu")}
-    ${meter("gpu", "GPU", s.gpu?.util == null ? "Unknown" : `${round(s.gpu.util)}%`, s.gpu?.util, "gpu")}
-    ${meter("mem", "Memory", `${round(s.mem?.used_pct)}%`, s.mem?.used_pct, "mem")}
+    ${meter("cpu", "CPU", `${round(s.cpu?.busy)}%`, s.cpu?.busy, "cpu", s.cpu?.ncpu ? `${s.cpu.ncpu} cores` : "")}
+    ${meter("gpu", "GPU", s.gpu?.util == null ? "Unknown" : `${round(s.gpu.util)}%`, s.gpu?.util, "gpu", s.gpu?.in_use_mb != null ? `${round(s.gpu.in_use_mb / 1024, 1)} GB in use` : "")}
+    ${meter("mem", "Memory", `${round(s.mem?.used_pct)}%`, s.mem?.used_pct, "mem", s.mem ? `${round(s.mem.used_gb, 1)} / ${round(s.mem.total_gb, 1)} GB · ${s.mem.pressure || "normal"} pressure` : "")}
   `;
   $("hero-meters").querySelectorAll("[data-used]").forEach((bar) => {
     bar.style.width = `${Math.max(0, Math.min(100, Number(bar.dataset.used) || 0))}%`;
@@ -240,19 +271,19 @@ function renderHealth() {
   const loaded = state.models.filter((model) => model.state === "loaded");
   $("loaded-list").innerHTML = loaded.map((model) => `
     <button type="button" class="row" data-model="${escapeHtml(model.id)}">
-      <span class="row-main">${clayIcon(modelArt(model.architecture), "")}<span>${escapeHtml(model.name)}</span></span>
+      <span class="row-main">${clayIcon(modelArt(model), "")}<span>${escapeHtml(model.name)}</span></span>
       <span class="badge ${escapeHtml(model.architecture)}">${escapeHtml(model.architectureLabel)}</span>
     </button>
   `).join("") || `<p class="muted">No loaded models.</p>`;
 
   drawChart($("chart-compute"), "compute", [
-    state.series.cpu ? { key: "cpu", color: "#1f7a72", max: 100 } : null,
-    state.series.gpu ? { key: "gpu", color: "#c9842a", max: 100 } : null,
+    state.series.cpu ? { key: "cpu", color: "#f0a15a", max: 100 } : null,
+    state.series.gpu ? { key: "gpu", color: "#6aa7e8", max: 100 } : null,
   ].filter(Boolean), $("chart-compute-readout"), formatCompute);
   const swapMax = Math.max(1024, ...state.history.map((row) => Number(row.swap_mb) || 0), Number(s.mem?.swap?.total_mb) || 0);
   drawChart($("chart-memory"), "memory", [
-    { key: "mem_pct", color: "#3d6f8f", max: 100 },
-    { key: "swap_mb", color: "#9a5b12", max: swapMax },
+    { key: "mem_pct", color: "#9b86d6", max: 100 },
+    { key: "swap_mb", color: "#d9894b", max: swapMax },
   ], $("chart-memory-readout"), formatMemory);
 }
 
@@ -400,8 +431,8 @@ function drawChart(canvas, name, series, readout, format) {
 
 function renderModels() {
   $("model-grid").innerHTML = state.models.map((model) => `
-    <button type="button" class="tile tint-${escapeHtml(model.architecture || "unknown")}" data-model="${escapeHtml(model.id)}">
-      ${clayIcon(modelArt(model.architecture), model.architectureLabel)}
+    <button type="button" class="tile ${escapeHtml(modelTint(model))}" data-model="${escapeHtml(model.id)}">
+      ${clayIcon(modelArt(model), model.architectureLabel)}
       <h3>${escapeHtml(model.name)}</h3>
       <small>${escapeHtml(providerLabel(model.source))} · ${escapeHtml(model.maxContext ? `${model.maxContext.toLocaleString()} context` : "Context unknown")} · ${escapeHtml(model.quantization || "Quant unknown")}</small>
       <span class="meta">
@@ -426,7 +457,7 @@ function renderServices() {
         ${clayIcon(serviceArt(service), service.name)}
         <h3>${escapeHtml(service.name)}</h3>
         <small>${escapeHtml(note)}</small>
-        <span class="service-status"><i class="status-dot ${escapeHtml(service.status)}"></i><span class="badge ${escapeHtml(service.status)}">${escapeHtml(service.status === "up" ? "Up" : service.status === "down" ? "Down" : service.status)}</span></span>
+        <span class="service-status"><span class="badge ${escapeHtml(service.status)}"><i class="status-dot ${escapeHtml(service.status)}"></i>${escapeHtml(service.status === "up" ? "Up" : service.status === "down" ? "Down" : service.status)}</span></span>
       </button>
       ${open}
     </article>`;
@@ -448,6 +479,20 @@ function currentModels() {
   return state.models.filter((model) => model.source === provider);
 }
 
+function modelOptionLabel(model) {
+  return `${model.name} · ${model.architectureLabel}`;
+}
+
+function syncChatModelLabels(expanded = document.activeElement === $("chat-model")) {
+  const select = $("chat-model");
+  const models = currentModels();
+  for (const option of select.options) {
+    const model = models.find((item) => item.id === option.value);
+    if (!model) continue;
+    option.textContent = expanded || option.value !== select.value ? modelOptionLabel(model) : model.name;
+  }
+}
+
 function fillChatSelectors() {
   const providers = state.session?.providers || [];
   const providerSelect = $("chat-provider");
@@ -459,16 +504,21 @@ function fillChatSelectors() {
   if ([...providerSelect.options].some((option) => option.value === keepProvider)) providerSelect.value = keepProvider;
   state.chatProvider = providerSelect.value;
   const models = currentModels();
+  const modelKey = models.map((model) => `${model.id}\t${model.name}\t${model.architectureLabel}`).join("\n") || "none";
   const modelHtml = models.map((model) => (
-    `<option value="${escapeHtml(model.id)}">${escapeHtml(model.name)} · ${escapeHtml(model.architectureLabel)}</option>`
+    `<option value="${escapeHtml(model.id)}">${escapeHtml(modelOptionLabel(model))}</option>`
   )).join("") || `<option value="">No models for this provider</option>`;
-  if (modelSelect.innerHTML !== modelHtml) modelSelect.innerHTML = modelHtml;
+  if (modelSelect.dataset.key !== modelKey) {
+    modelSelect.innerHTML = modelHtml;
+    modelSelect.dataset.key = modelKey;
+  }
   if ([...modelSelect.options].some((option) => option.value === keepModel)) modelSelect.value = keepModel;
   else {
     const loaded = models.find((model) => model.state === "loaded");
     if (loaded) modelSelect.value = loaded.id;
   }
   state.chatModel = modelSelect.value;
+  syncChatModelLabels();
   updateChatArch();
   const current = providers.find((item) => item.id === providerSelect.value);
   $("omni-key-wrap").hidden = !current?.needsBrowserKey;
@@ -771,9 +821,18 @@ function bind() {
     fillChatSelectors();
     if (state.chatProvider === "omniroute") loadOmniModels();
   });
+  $("chat-model").addEventListener("pointerdown", () => syncChatModelLabels(true));
+  $("chat-model").addEventListener("focus", () => syncChatModelLabels(true));
+  $("chat-model").addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === " " || event.key === "Enter") {
+      syncChatModelLabels(true);
+    }
+  });
+  $("chat-model").addEventListener("blur", () => syncChatModelLabels(false));
   $("chat-model").addEventListener("change", () => {
     state.chatModel = $("chat-model").value;
     updateChatArch();
+    syncChatModelLabels(false);
   });
   $("omni-key").addEventListener("change", loadOmniModels);
 }
